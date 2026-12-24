@@ -7,16 +7,17 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\" \"tools/**/*.ts\"",
     "test": "node --test \"test/*.test.ts\"",
-    "release": "semantic-release"
+    "release": "node tools/release.ts"
   },
   "devDependencies": {
-    "@semantic-release/commit-analyzer": "14.0.0-beta.5",
-    "@semantic-release/github": "12.0.11",
+    "@semantic-release/commit-analyzer": "14.0.0",
+    "@semantic-release/core": "1.0.0",
+    "@semantic-release/github": "13.0.2",
     "@semantic-release/release-notes-generator": "15.0.1",
     "@types/node": "26.6.11",
+    "@types/signale": "1.4.7",
     "conventional-changelog-conventionalcommits": "10.4.1",
     "prettier": "3.10.3",
-    "semantic-release": "26.0.2",
     "typescript": "7.1.2"
   },
   "type": "module",
