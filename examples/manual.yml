@@ -1,0 +1,12 @@
+targets:
+  - repo: self
+    rules:
+      - files: [README.md]
+        pattern: '(Current release: )v\d+\.\d+\.\d+'
+        replace: '{{1}}{{tag}}'
+
+  - repo: example-org/docs
+    rules:
+      - files: ['docs/**/*.md', 'docs/**/*.mdx']
+        pattern: 'widget==\d+\.\d+\.\d+'
+        replace: 'widget=={{version}}'

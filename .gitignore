@@ -1,0 +1,6 @@
+/.local-backup/
+/node26.exe
+node_modules/
+coverage/
+.env
+*.pem

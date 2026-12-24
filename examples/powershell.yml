@@ -1,0 +1,12 @@
+targets:
+  - repo: self
+    rules:
+      - files: ['modules/**/Widget.psd1']
+        ecosystem: powershell
+        key: ModuleVersion
+
+  - repo: example-org/consumer
+    rules:
+      - files: ['**/*.psd1']
+        ecosystem: powershell
+        dependency: Widget

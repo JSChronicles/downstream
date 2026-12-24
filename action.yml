@@ -1,0 +1,48 @@
+name: Downstream
+description: Update version pins and documentation through pull requests or dispatch downstream workflows.
+branding:
+  icon: git-pull-request
+  color: blue
+inputs:
+  client-id:
+    description: GitHub App client ID
+    required: true
+  private-key:
+    description: GitHub App PEM private key
+    required: true
+  config:
+    description: Workspace-relative YAML file (defaults to .github/downstream.yml unless targets is provided)
+  targets:
+    description: Inline YAML list of repositories, mutually exclusive with config
+  tag:
+    description: Optional vX.Y.Z override. Defaults to the published release tag or pushed tag.
+  release-sha:
+    description: Full release commit SHA (defaults to GITHUB_SHA)
+  image-digest:
+    description: Optional sha256 image digest
+  dry-run:
+    description: Preview matching changes without opening PRs or dispatching events
+    default: 'false'
+outputs:
+  results:
+    description: JSON array with repository, status, changed files and pull request URLs when available
+    value: ${{ steps.bot.outputs.results }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: '26'
+        package-manager-cache: false
+    - id: bot
+      shell: bash
+      env:
+        BOT_CLIENT: ${{ inputs.client-id }}
+        BOT_KEY: ${{ inputs.private-key }}
+        BOT_TARGETS: ${{ inputs.targets }}
+        BOT_CONFIG: ${{ inputs.config }}
+        BOT_TAG: ${{ inputs.tag }}
+        BOT_SHA: ${{ inputs.release-sha || github.sha }}
+        BOT_DIGEST: ${{ inputs.image-digest }}
+        BOT_DRY: ${{ inputs.dry-run }}
+      run: node "$GITHUB_ACTION_PATH/src/main.mjs"

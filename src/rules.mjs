@@ -1,0 +1,156 @@
+import { posix } from 'node:path'
+import { loadTargets, releaseTag } from './config.mjs'
+import { ecosystemRule } from './ecosystems.mjs'
+
+function check(ok, message) {
+  if (!ok) throw new Error(message)
+}
+
+function keys(object, allowed) {
+  check(object && typeof object === 'object' && !Array.isArray(object), 'Expected an object')
+  for (const key of Object.keys(object)) check(allowed.includes(key), 'Unexpected configuration field ' + key)
+}
+
+function patterns(list) {
+  check(Array.isArray(list) && list.every(p => typeof p === 'string' && p && !p.startsWith('/') &&
+    !p.split('/').includes('..')), 'Expected repository-relative glob strings')
+  return path => list.some(pattern => posix.matchesGlob(path, pattern))
+}
+
+function compile(rule, render) {
+  keys(rule, ['files', 'exclude', 'pattern', 'replace', 'optional', 'dependency', 'table', 'key', 'ecosystem'])
+  const include = patterns(rule.files)
+  const exclude = patterns(rule.exclude ?? [])
+  check(rule.files.length && [rule.pattern, rule.dependency, rule.key].filter(Boolean).length === 1,
+    'Specify files and one of pattern, dependency or key')
+  check(rule.optional === undefined || typeof rule.optional === 'boolean', 'optional must be boolean')
+  check(!rule.table || rule.key, 'table requires key')
+  if (rule.ecosystem !== undefined && rule.ecosystem !== 'python') {
+    return ecosystemRule(rule, render('{{version}}'), path => include(path) && !exclude(path))
+  }
+  if (rule.ecosystem === 'python' && rule.pattern) throw new Error('Use key or dependency for python')
+  let regex, replacement
+  if (rule.pattern) {
+    check(typeof rule.pattern === 'string' && typeof rule.replace === 'string', 'pattern requires replace')
+    regex = new RegExp(rule.pattern, 'gmu')
+    replacement = render(rule.replace)
+  } else {
+    check(rule.replace === undefined, 'replace is only valid for pattern')
+    replacement = render('{{version}}')
+    if (rule.dependency) {
+      check(/^[\w.-]+$/.test(rule.dependency), 'Invalid dependency name')
+      regex = new RegExp('^(["\']' + RegExp.escape(rule.dependency) +
+        '(?:\\[[\\w,.-]+\\])?[ \\t]*(?:==|>=|~=)[ \\t]*)\\d+\\.\\d+\\.\\d+(?=[ \\t]*[,"\';])', 'g')
+    } else {
+      if (rule.ecosystem === 'python') rule.table ??= 'project'
+      check(/^[\w-]+$/.test(rule.key) && typeof rule.table === 'string', 'Specify a TOML table and simple key')
+      regex = new RegExp('^([ \\t]*' + RegExp.escape(rule.key) +
+        '[ \\t]*=[ \\t]*["\'])\\d+\\.\\d+\\.\\d+(?=["\'])')
+    }
+  }
+  return {
+    matches: path => include(path) && !exclude(path) && (rule.pattern || path.endsWith('.toml')),
+    optional: rule.optional,
+    apply(text) {
+      let count = 0
+      const update = line => line.replace(regex, (...args) => {
+        count++
+        return rule.pattern ? replacement.replace(/\{\{(\d+)\}\}/g, (_, n) => {
+          const end = args.length - (typeof args.at(-1) === 'object' ? 3 : 2)
+          check(Number(n) < end, 'Missing capture group ' + n)
+          return args[Number(n)] ?? ''
+        }) : args[1] + replacement
+      })
+      if (rule.pattern) return { text: update(text), count }
+      // Consume comments and complete strings before looking for another table.
+      const tokens = /#[^\n]*|"""(?:\\[\s\S]|[^"\\]|"(?!""))*"{3,5}|'''[^]*?'{3,5}|^\s*\[[^\r\n#]+\](?=[ \t]*(?:#|$))|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/gm
+      let table = ''
+      const result = text.replace(tokens, (token, offset) => {
+        if (token.trimStart().startsWith('[')) {
+          table = token.trim().slice(1,-1).trim()
+          return token
+        }
+        if (/^(?:#|"""|''')/.test(token)) return token
+        if (rule.dependency) return update(token)
+        if (table !== rule.table) return token
+        const prefix = text.slice(text.lastIndexOf('\n', offset - 1) + 1, offset)
+        return update(prefix + token).slice(prefix.length)
+      })
+      return { text: result, count }
+    }
+  }
+}
+
+export function configure(env) {
+  const { GITHUB_REPOSITORY: source, BOT_SHA: release_sha, BOT_DIGEST: image_digest } = env
+  const tag = releaseTag(env)
+  check(!tag || /^v\d+\.\d+\.\d+$/.test(tag), 'Expected tag vX.Y.Z')
+  check(env.BOT_CLIENT && env.BOT_KEY, 'Missing client-id or private-key')
+  check(['true','false'].includes(env.BOT_DRY), 'Invalid dry-run')
+  check(/^[a-f0-9]{40}$/.test(release_sha), 'Invalid release-sha')
+  check(!image_digest || /^sha256:[a-f0-9]{64}$/.test(image_digest), 'Invalid image-digest')
+  const targets = loadTargets(env)
+  check(Array.isArray(targets) && targets.length, 'Expected a nonempty targets array')
+  const seen = new Set()
+  return targets.map(target => {
+    keys(target, ['repo','event','payload','rules'])
+    const repo = target.repo === 'self' ? source : target.repo
+    check(typeof repo === 'string' && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.\.?$/.test(repo), 'Invalid repo')
+    const id = repo.toLowerCase()
+    check(!seen.has(id), 'Duplicate target ' + repo)
+    seen.add(id)
+    const values = { source, tag, version: tag.slice(1), release_sha, image_digest }
+    const render = text => text.replace(/\{\{([a-z_]+)\}\}/g, (_, key) => {
+      if (!tag && (key === 'tag' || key === 'version')) {
+        throw new Error(repo + ' needs a tag. Pass the tag input for manual runs.')
+      }
+      check(Object.hasOwn(values, key) && values[key], 'Missing or unknown template value ' + key)
+      return values[key]
+    })
+    if (target.event) {
+      check(!target.rules && /^[\w.-]{1,100}$/.test(target.event), 'Invalid dispatch event or mixed modes')
+      const payload = target.payload ?? { tag: '{{tag}}', version: '{{version}}', release_sha,
+        ...(image_digest && { image_digest }) }
+      check(payload && typeof payload === 'object' && !Array.isArray(payload) &&
+        Object.keys(payload).length <= 10 && Object.values(payload).every(v => typeof v === 'string'),
+        'Expected up to ten string payload entries')
+      return { repo, tag, event: target.event, payload: Object.fromEntries(
+        Object.entries(payload).map(([k,v]) => [k,render(v)])) }
+    }
+    check(!target.payload && Array.isArray(target.rules) && target.rules.length, 'Expected rules or event')
+    return { repo, tag, rules: target.rules.map(rule => compile(rule, render)) }
+  })
+}
+
+const lockNames = new Set([
+  'npm-shrinkwrap.json', 'shrinkwrap.yaml', 'go.sum', 'go.work.sum', 'package.resolved',
+  'bun.lockb', 'lockfile', 'manifest.toml', 'juliamanifest.toml'
+])
+
+function isLockfile(path) {
+  const name = posix.basename(path).toLowerCase()
+  return lockNames.has(name) || /\.(?:lock|lockfile)$/.test(name) ||
+    /(?:^|[.-])lock\.(?:json|ya?ml|toml|hcl|xml)$/.test(name)
+}
+
+export async function scan(tree, rules, read) {
+  check(!tree.truncated, 'GitHub truncated the recursive tree, refusing a partial update')
+  const counts = rules.map(() => 0)
+  const changes = []
+  for (const { path, sha, mode } of tree.tree) {
+    if (!['100644','100755'].includes(mode) || path.startsWith('.github/workflows/') || isLockfile(path)) continue
+    const active = rules.map(rule => rule.matches(path))
+    if (!active.some(Boolean)) continue
+    const original = await read(sha)
+    let content = original
+    for (const [i, rule] of rules.entries()) {
+      if (!active[i]) continue
+      const result = rule.apply(content)
+      counts[i] += result.count
+      content = result.text
+    }
+    if (content !== original) changes.push({ path, mode, type: 'blob', content })
+  }
+  counts.forEach((count, i) => check(count || rules[i].optional, 'No matches for rule ' + (i+1)))
+  return changes
+}

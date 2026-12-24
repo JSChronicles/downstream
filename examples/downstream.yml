@@ -1,0 +1,17 @@
+targets:
+  # Update the caller's README and nested Markdown or MDX documentation.
+  - repo: self
+    rules:
+      - files:
+          - README.md
+          - 'docs/**/*.md'
+          - 'docs/**/*.mdx'
+        pattern: '(Current release: )v\d+\.\d+\.\d+'
+        replace: '{{1}}{{tag}}'
+
+  # Replace this placeholder with a repository where the App is installed.
+  - repo: example-org/consumer
+    rules:
+      - files: ['**/*.toml']
+        exclude: ['**/fixtures/**', 'vendor/**']
+        dependency: widget

@@ -1,0 +1,14 @@
+targets:
+  - repo: sample/release
+    rules:
+      - files: ['Cargo.toml']
+        ecosystem: cargo
+        dependency: uv
+      - files: ['crates/uv/Cargo.toml']
+        ecosystem: cargo
+        key: version
+  - repo: sample/cargo
+    rules:
+      - files: ['**/Cargo.toml']
+        ecosystem: cargo
+        dependency: uv
