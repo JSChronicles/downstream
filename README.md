@@ -2,8 +2,8 @@
 
 Use one GitHub Action to keep manifest versions, dependency pins, READMEs and documentation in sync across repositories. Choose an update method for each repository.
 
-- **Pull request** — scan the default branch and propose all changed files in one commit. Use `self` to update the repository running the workflow.
-- **Dispatch** — send a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
+- **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
+- **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
 
 **No repositories or events are preconfigured.** Only repositories listed in `targets` are processed. A target with `rules` never sends a dispatch. A target with `event` sends only the named event when `dry-run` is false. Example files are never loaded automatically.
 
@@ -175,11 +175,11 @@ Inline `targets` bypasses the default file. Do not supply both `config` and `tar
 
 The same rules apply to the caller and child repositories. For a versioned update the bot looks for open PRs from the same GitHub App and source repository, targeting the same repo and base branch. It checks the branch name and generated PR metadata. Keep the hidden tracking comment in the PR description.
 
-- **Same tag** — return the existing PR link without rescanning or overwriting edits. To regenerate a PR for changed rules at the same tag, close the existing PR first.
-- **Newer tag already open** — return its link with status `superseded`. This check only covers open PRs, not versions already merged.
-- **Older tags open** — open the replacement first. Comment on each eligible older PR with the new version and PR link, then close it. For example, PR #41 might receive “Superseded by v1.10.0 in https://github.com/example-org/consumer/pull/42.” The bot does not delete branches or merge PRs.
-- **Cleanup incomplete** — changed branches or failed comments and closes produce a warning. The older PR remains available for review. Rerun the same tag to retry without repeating a successful comment.
-- **No version** — documentation changes reuse the same generated branch for identical edits on the same base commit. They never close release PRs.
+- **Same tag.** Return the existing PR link without rescanning or overwriting edits. To regenerate a PR for changed rules at the same tag, close the existing PR first.
+- **Newer tag already open.** Return its link with status `superseded`. This check only covers open PRs, not versions already merged.
+- **Older tags open.** Open the replacement first. Comment on each eligible older PR with the new version and PR link, then close it. For example, PR #41 might receive “Superseded by v1.10.0 in https://github.com/example-org/consumer/pull/42.” The bot does not delete branches or merge PRs.
+- **Cleanup incomplete.** Changed branches or failed comments and closes produce a warning. The older PR remains available for review. Rerun the same tag to retry without repeating a successful comment.
+- **No version.** Documentation changes reuse the same generated branch for identical edits on the same base commit. They never close release PRs.
 
 Dry runs do not comment or close PRs. Results may include `wouldReview` for candidate PR numbers, `closed` for successful closures and `pending` for PRs that need review. Use the same concurrency group across workflows updating the same targets to avoid simultaneous release runs.
 
@@ -291,7 +291,7 @@ These TOML shortcuts target quoted three-part versions and skip comments and mul
         {{2}}
 ```
 
-Patterns are global, multiline, Unicode JavaScript regular expressions. Single-quoted YAML strings preserve regex backslashes. Replacements accept `{{0}}` for the full match, numbered captures like `{{1}}`, and the same variables as dispatch payloads — `{{source}}` (owner/repo), `{{tag}}`, `{{version}}` (without v), `{{release_sha}}` and `{{image_digest}}`. Use trusted patterns and avoid interpolating untrusted event strings into YAML.
+Patterns are global, multiline, Unicode JavaScript regular expressions. Single-quoted YAML strings preserve regex backslashes. Replacements accept `{{0}}` for the full match, numbered captures like `{{1}}`, and the same variables as dispatch payloads, including `{{source}}` (owner/repo), `{{tag}}`, `{{version}}` (without v), `{{release_sha}}` and `{{image_digest}}`. Use trusted patterns and avoid interpolating untrusted event strings into YAML.
 
 ## Send an optional repository event
 
