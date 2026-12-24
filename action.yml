@@ -45,4 +45,4 @@ runs:
         BOT_SHA: ${{ inputs.release-sha || github.sha }}
         BOT_DIGEST: ${{ inputs.image-digest }}
         BOT_DRY: ${{ inputs.dry-run }}
-      run: node "$GITHUB_ACTION_PATH/src/main.mjs"
+      run: node "$GITHUB_ACTION_PATH/dist/main.js"

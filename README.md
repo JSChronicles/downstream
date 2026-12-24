@@ -30,7 +30,7 @@ See GitHub's [App registration guide](https://docs.github.com/en/apps/creating-g
 
 ## Run a preview
 
-Publish this repository to GitHub first. Replace `REVIEWED_COMMIT_SHA` below with the full commit ID from that repository. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
+Replace `REVIEWED_COMMIT_SHA` with the full commit ID of a reviewed [Downstream release](https://github.com/JSChronicles/downstream/releases). After the first release, you can also use `JSChronicles/downstream@v0.1.0` for that version or `JSChronicles/downstream@v0` to follow stable 0.x releases. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
 
 Save [this example](examples/downstream.yml) as `.github/downstream.yml` in the caller.
 
@@ -316,13 +316,13 @@ The receiver needs a matching [repository_dispatch workflow](https://docs.github
 
 ## Test performance locally
 
-Run `node tools/benchmark.mjs C:/src/project` for a read-only scan across 30 file extensions. See the [benchmark guide](tools/README.md) for testing your own YAML, sample results and GitHub API costs.
+Run `node tools/benchmark.ts C:/src/project` for a read-only scan across 30 file extensions. See the [benchmark guide](tools/README.md) for testing your own YAML, sample results and GitHub API costs.
 
 ## Operational notes
 
 - The Action requests a separate installation token per target and attempts to revoke it after use. A 404 often means a missing installation or incorrect name. For 403 check approved App permissions and repository rules.
 - The scanner reads only matching regular files. Symlinks, submodules and workflow files under `.github/workflows/` are skipped. Truncated API trees and invalid UTF-8 in selected files fail the target.
 - Unchanged files produce no PR. The Action never merges or force-pushes.
-- Run `node --test` with Node 26 and PowerShell 7.6+ for local tests. The tests use mocked GitHub requests and need no secrets.
+- See [development and releases](RELEASING.md) for building the TypeScript Action, running tests and publishing versions.
 
 The bundled [js-yaml](https://github.com/nodeca/js-yaml) 5.6.1 parser in `vendor/` comes from the npm package’s `dist/js-yaml.mjs` and is distributed under its [MIT license](vendor/LICENSE).

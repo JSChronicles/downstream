@@ -3,8 +3,8 @@
 Run these commands from downstream with Node 26. Point the tool at a clean source directory. It never calls GitHub, sends events or writes changes. PowerShell, Maven and NuGet rules also need PowerShell 7.6+.
 
 ```powershell
-node tools/benchmark.mjs C:/src/project
-node tools/benchmark.mjs C:/src/project C:/src/project/.github/downstream.yml v2.3.4 5
+node tools/benchmark.ts C:/src/project
+node tools/benchmark.ts C:/src/project C:/src/project/.github/downstream.yml v2.3.4 5
 ```
 
 The first command runs Markdown and 30-extension text workloads. The synthetic search replaces literal 0.14.0 versions in memory to exercise the scanner. It is a stress test, not a release plan. The second command benchmarks your actual YAML rules with a simulated tag and five passes. Use a trusted edit-only config. Each target is tested against the same directory. For different repositories, run separately with the matching target. The source placeholder is `sample/self`.
@@ -22,7 +22,7 @@ Windows, AMD Ryzen 7 9850X3D, Node 26.15.1, five passes over a [pinned uv snapsh
 | Markdown text search | 208 | 78 | 1,271 ms | 51 ms |
 | 30 extension-specific text rules | 1,729 | 99 | 8,539 ms | 481 ms |
 
-For the two Cargo workloads run `node tools/benchmark.mjs C:/src/uv tools/uv-benchmark.yml`. The sample names label offline workloads only.
+For the two Cargo workloads run `node tools/benchmark.ts C:/src/uv tools/uv-benchmark.yml`. The sample names label offline workloads only.
 
 A separate synthetic run with one small manifest per ecosystem took a median 4 ms for the 13 Node-only rules and 1,725 ms for all 16. PowerShell, Maven and NuGet each launched a separate pwsh process. Restrict these rules to relevant paths.
 

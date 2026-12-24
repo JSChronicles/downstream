@@ -1,5 +1,9 @@
 name: Test
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -14,4 +18,10 @@ jobs:
         with:
           node-version: '26'
           package-manager-cache: false
-      - run: node --test
+      - run: npm ci --ignore-scripts
+      - name: Verify committed Action matches TypeScript
+        run: |
+          npm run build -- --outDir "$RUNNER_TEMP/dist"
+          diff -ru dist "$RUNNER_TEMP/dist"
+      - run: npm run typecheck
+      - run: npm test
