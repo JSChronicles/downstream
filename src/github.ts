@@ -1,4 +1,5 @@
-import type { Call, Target, Tree, Matcher, Pull } from './types.js'
+import type { Call, Target, Tree, Matcher, Pull, RepoTarget } from './types.js'
+import { updatePage } from './confluence.js'
 type Snapshot = Awaited<ReturnType<typeof scanClone>>
 type Result = {
   status: string
@@ -55,6 +56,7 @@ export async function runTarget(
   api = request,
   clone = scanClone
 ): Promise<Result> {
+  if (target.page !== undefined) return updatePage(target, env)
   if (!env.BOT_CLIENT || !env.BOT_KEY || !env.GITHUB_REPOSITORY)
     throw new Error('Missing GitHub Action environment')
   const { repo, event, payload } = target
@@ -135,7 +137,7 @@ async function scanParent(call: Call, base: string, rules: Matcher[]) {
 
 async function update(
   call: Call,
-  { repo, tag }: Target,
+  { repo, tag }: RepoTarget,
   base: string,
   snapshot: Snapshot,
   dry: boolean,

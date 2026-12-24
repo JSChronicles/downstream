@@ -22,7 +22,7 @@ export function releaseTag(env: NodeJS.ProcessEnv): string {
   return event.ref.slice('refs/tags/'.length)
 }
 
-function workspaceFile(workspace: string | undefined, file: string) {
+function workspaceFile(workspace: string | undefined, file: string, example = false) {
   if (!workspace || isAbsolute(file) || file.split(/[\\/]/).includes('..')) {
     throw new Error('config must be relative to GITHUB_WORKSPACE')
   }
@@ -40,7 +40,19 @@ function workspaceFile(workspace: string | undefined, file: string) {
   if (isAbsolute(local) || local.split(sep)[0] === '..' || !statSync(path).isFile()) {
     throw new Error('config must be a regular file inside GITHUB_WORKSPACE')
   }
+  if (example) {
+    if (local.split(sep)[0] !== 'examples') throw new Error('File must resolve inside examples/')
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path))
+    if (!text.trim() || text.includes('\0') || text.includes(']]>'))
+      throw new Error('Expected nonempty example text without NUL or ]]>')
+    return text.replaceAll('\r\n', '\n')
+  }
   return readFileSync(path, 'utf8')
+}
+
+export function exampleFile(workspace: string | undefined, file: string) {
+  if (!file.startsWith('examples/') || /[:\\]/.test(file)) throw new Error('Expected a path under examples/')
+  return workspaceFile(workspace, file, true)
 }
 
 function readVariables(input: unknown, workspace: string | undefined): Record<string, string> {

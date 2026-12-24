@@ -22,7 +22,7 @@ export function releaseTag(env) {
         return '';
     return event.ref.slice('refs/tags/'.length);
 }
-function workspaceFile(workspace, file) {
+function workspaceFile(workspace, file, example = false) {
     if (!workspace || isAbsolute(file) || file.split(/[\\/]/).includes('..')) {
         throw new Error('config must be relative to GITHUB_WORKSPACE');
     }
@@ -40,7 +40,20 @@ function workspaceFile(workspace, file) {
     if (isAbsolute(local) || local.split(sep)[0] === '..' || !statSync(path).isFile()) {
         throw new Error('config must be a regular file inside GITHUB_WORKSPACE');
     }
+    if (example) {
+        if (local.split(sep)[0] !== 'examples')
+            throw new Error('File must resolve inside examples/');
+        const text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path));
+        if (!text.trim() || text.includes('\0') || text.includes(']]>'))
+            throw new Error('Expected nonempty example text without NUL or ]]>');
+        return text.replaceAll('\r\n', '\n');
+    }
     return readFileSync(path, 'utf8');
+}
+export function exampleFile(workspace, file) {
+    if (!file.startsWith('examples/') || /[:\\]/.test(file))
+        throw new Error('Expected a path under examples/');
+    return workspaceFile(workspace, file, true);
 }
 function readVariables(input, workspace) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) {

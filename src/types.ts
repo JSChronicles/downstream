@@ -14,7 +14,18 @@ export interface Matcher {
   optional?: boolean
   apply: (text: string) => { text: string; count: number }
 }
-export type Target = { repo: string; tag: string } & (
+export interface PageTarget {
+  page: string
+  tag: string
+  pageRules: Matcher['apply'][]
+  blocks: Map<string, string>
+  repo?: never
+  rules?: never
+  event?: never
+  payload?: never
+}
+export type Target = PageTarget | RepoTarget
+export type RepoTarget = { repo: string; tag: string; page?: never } & (
   | { event: string; payload: Record<string, string>; rules?: never }
   | { rules: Matcher[]; event?: never; payload?: never }
 )

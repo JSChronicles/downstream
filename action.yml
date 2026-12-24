@@ -1,19 +1,23 @@
 name: downstream-release-sync
-description: Sync dependency versions and documentation across repositories through pull requests or trigger downstream workflows.
+description: Sync versions through pull requests, downstream workflows or Confluence Cloud page updates.
 branding:
   icon: git-pull-request
   color: blue
 inputs:
   client-id:
-    description: GitHub App client ID
-    required: true
+    description: GitHub App client ID for repository targets
   private-key:
-    description: GitHub App PEM private key
-    required: true
+    description: GitHub App PEM private key for repository targets
+  confluence-cloud-id:
+    description: Atlassian Cloud site UUID for page targets
+  confluence-email:
+    description: Atlassian account email for page targets
+  confluence-token:
+    description: Scoped Atlassian API token for page targets
   config:
     description: Workspace-relative YAML file (defaults to .github/downstream-release-sync.yml unless targets is provided)
   targets:
-    description: Inline YAML list of repositories, mutually exclusive with config
+    description: Inline YAML list of repositories or pages, mutually exclusive with config
   tag:
     description: Optional vX.Y.Z override. Defaults to the published release tag or pushed tag.
   release-sha:
@@ -21,11 +25,11 @@ inputs:
   image-digest:
     description: Optional sha256 image digest
   dry-run:
-    description: Preview matching changes without opening PRs or dispatching events
+    description: Preview changes without opening PRs, dispatching events or publishing pages
     default: 'false'
 outputs:
   results:
-    description: JSON array with repository, status, changed files and pull request URLs when available
+    description: JSON array with repository or page, status, changed files and pull request URLs when available
     value: ${{ steps.bot.outputs.results }}
 runs:
   using: composite
@@ -39,6 +43,9 @@ runs:
       env:
         BOT_CLIENT: ${{ inputs.client-id }}
         BOT_KEY: ${{ inputs.private-key }}
+        BOT_CLOUD_ID: ${{ inputs.confluence-cloud-id }}
+        BOT_EMAIL: ${{ inputs.confluence-email }}
+        BOT_TOKEN: ${{ inputs.confluence-token }}
         BOT_TARGETS: ${{ inputs.targets }}
         BOT_CONFIG: ${{ inputs.config }}
         BOT_TAG: ${{ inputs.tag }}

@@ -16,12 +16,13 @@ function report(error: unknown) {
 try {
   const results = []
   for (const target of configure(process.env)) {
-    const { repo } = target
+    const identity = target.page === undefined ? { repo: target.repo } : { page: target.page }
     try {
-      results.push({ repo, ...(await runTarget(target, process.env)) })
+      results.push({ ...identity, ...(await runTarget(target, process.env)) })
     } catch (error) {
-      report(new Error(repo + ' ' + (error instanceof Error ? error.message : 'Unexpected error')))
-      results.push({ repo, status: 'failed' })
+      const label = target.repo ?? 'Confluence page ' + target.page
+      report(new Error(label + ' ' + (error instanceof Error ? error.message : 'Unexpected error')))
+      results.push({ ...identity, status: 'failed' })
     }
     console.log(JSON.stringify(results.at(-1)))
   }

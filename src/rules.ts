@@ -2,7 +2,7 @@ import type { Rule, Matcher, Tree, Target } from './types.js'
 import { isGitObjectId } from './git-id.js'
 import { isUtf8 } from 'node:buffer'
 import { posix } from 'node:path'
-import { loadConfig, releaseTag } from './config.js'
+import { exampleFile, loadConfig, releaseTag } from './config.js'
 import { ecosystemRule } from './ecosystems.js'
 
 function check(ok: unknown, message: string): asserts ok {
@@ -21,6 +21,23 @@ function patterns(list: unknown) {
     'Expected repository-relative glob strings'
   )
   return (path: string) => list.some((pattern) => posix.matchesGlob(path, pattern))
+}
+
+function compilePattern(pattern: unknown, replacement: string): Matcher['apply'] {
+  check(typeof pattern === 'string' && pattern, 'Expected a nonempty pattern')
+  const regex = new RegExp(pattern, 'gmu')
+  return (text) => {
+    let count = 0
+    const result = text.replace(regex, (...args) => {
+      count++
+      return replacement.replace(/\{\{(\d+)\}\}/g, (_, n) => {
+        const end = args.length - (typeof args.at(-1) === 'object' ? 3 : 2)
+        check(Number(n) < end, 'Missing capture group ' + n)
+        return args[Number(n)] ?? ''
+      })
+    })
+    return { text: result, count }
+  }
 }
 
 function compile(rule: Rule, render: (text: string) => string): Matcher {
@@ -51,50 +68,45 @@ function compile(rule: Rule, render: (text: string) => string): Matcher {
     )
   }
   if (rule.ecosystem === 'python' && rule.pattern) throw new Error('Use key or dependency for python')
-  let regex: RegExp, replacement: string
+  let regex: RegExp
   if (rule.pattern) {
     check(typeof rule.pattern === 'string' && typeof rule.replace === 'string', 'pattern requires replace')
-    regex = new RegExp(rule.pattern, 'gmu')
-    replacement = render(rule.replace)
-  } else {
-    check(rule.replace === undefined, 'replace is only valid for pattern')
-    replacement = render('{{version}}')
-    if (rule.dependency) {
-      check(/^[\w.-]+$/.test(rule.dependency), 'Invalid dependency name')
-      regex = new RegExp(
-        '^(["\']' +
-          RegExp.escape(rule.dependency) +
-          '(?:\\[[\\w,.-]+\\])?[ \\t]*(?:==|>=|~=)[ \\t]*)\\d+\\.\\d+\\.\\d+(?=[ \\t]*[,"\';])',
-        'g'
-      )
-    } else {
-      if (rule.ecosystem === 'python') rule.table ??= 'project'
-      check(
-        typeof rule.key === 'string' && /^[\w-]+$/.test(rule.key) && typeof rule.table === 'string',
-        'Specify a TOML table and simple key'
-      )
-      regex = new RegExp(
-        '^([ \\t]*' + RegExp.escape(rule.key) + '[ \\t]*=[ \\t]*["\'])\\d+\\.\\d+\\.\\d+(?=["\'])'
-      )
+    return {
+      matches: (path) => include(path) && !exclude(path),
+      optional: rule.optional,
+      apply: compilePattern(rule.pattern, render(rule.replace))
     }
   }
+  check(rule.replace === undefined, 'replace is only valid for pattern')
+  const replacement = render('{{version}}')
+  if (rule.dependency) {
+    check(/^[\w.-]+$/.test(rule.dependency), 'Invalid dependency name')
+    regex = new RegExp(
+      '^(["\']' +
+        RegExp.escape(rule.dependency) +
+        '(?:\\[[\\w,.-]+\\])?[ \\t]*(?:==|>=|~=)[ \\t]*)\\d+\\.\\d+\\.\\d+(?=[ \\t]*[,"\';])',
+      'g'
+    )
+  } else {
+    if (rule.ecosystem === 'python') rule.table ??= 'project'
+    check(
+      typeof rule.key === 'string' && /^[\w-]+$/.test(rule.key) && typeof rule.table === 'string',
+      'Specify a TOML table and simple key'
+    )
+    regex = new RegExp(
+      '^([ \\t]*' + RegExp.escape(rule.key) + '[ \\t]*=[ \\t]*["\'])\\d+\\.\\d+\\.\\d+(?=["\'])'
+    )
+  }
   return {
-    matches: (path) => include(path) && !exclude(path) && (!!rule.pattern || path.endsWith('.toml')),
+    matches: (path) => include(path) && !exclude(path) && path.endsWith('.toml'),
     optional: rule.optional,
     apply(text) {
       let count = 0
       const update = (line: string) =>
         line.replace(regex, (...args) => {
           count++
-          return rule.pattern
-            ? replacement.replace(/\{\{(\d+)\}\}/g, (_, n) => {
-                const end = args.length - (typeof args.at(-1) === 'object' ? 3 : 2)
-                check(Number(n) < end, 'Missing capture group ' + n)
-                return args[Number(n)] ?? ''
-              })
-            : args[1] + replacement
+          return args[1] + replacement
         })
-      if (rule.pattern) return { text: update(text), count }
       // Consume comments and complete strings before looking for another table.
       const tokens =
         /#[^\n]*|"""(?:\\[\s\S]|[^"\\]|"(?!""))*"{3,5}|'''[^]*?'{3,5}|^\s*\[[^\r\n#]+\](?=[ \t]*(?:#|$))|"(?:\\.|[^"\\\n])*"|'[^'\n]*'/gm
@@ -119,7 +131,6 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
   const { GITHUB_REPOSITORY: source, BOT_SHA: release_sha, BOT_DIGEST: image_digest } = env
   const tag = releaseTag(env)
   check(!tag || /^v\d+\.\d+\.\d+$/.test(tag), 'Expected tag vX.Y.Z')
-  check(env.BOT_CLIENT && env.BOT_KEY, 'Missing client-id or private-key')
   check(['true', 'false'].includes(env.BOT_DRY ?? ''), 'Invalid dry-run')
   check(isGitObjectId(release_sha), 'Invalid release-sha')
   check(!image_digest || /^sha256:[a-f0-9]{64}$/.test(image_digest), 'Invalid image-digest')
@@ -127,15 +138,8 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
   check(Array.isArray(targets) && targets.length, 'Expected a nonempty targets array')
   const seen = new Set()
   return targets.map((target) => {
-    keys(target, ['repo', 'event', 'payload', 'rules'])
+    keys(target, ['repo', 'event', 'payload', 'rules', 'page', 'blocks'])
     const repo = target.repo === 'self' ? source : target.repo
-    check(
-      typeof repo === 'string' && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.\.?$/.test(repo),
-      'Invalid repo'
-    )
-    const id = repo.toLowerCase()
-    check(!seen.has(id), 'Duplicate target ' + repo)
-    seen.add(id)
     const values: Record<string, string | undefined> = {
       ...variables,
       source,
@@ -147,12 +151,56 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
     const render = (text: string) =>
       text.replace(/\{\{([a-z_][a-z0-9_]*)\}\}/g, (_, key) => {
         if (!tag && (key === 'tag' || key === 'version')) {
-          throw new Error(repo + ' needs a tag. Pass the tag input for manual runs.')
+          throw new Error((repo ?? target.page) + ' needs a tag. Pass the tag input for manual runs.')
         }
         const value = values[key]
         check(Object.hasOwn(values, key) && value, 'Missing or unknown template value ' + key)
         return value
       })
+    if ('page' in target) {
+      keys(target, ['page', 'rules', 'blocks'])
+      const { page, rules = [], blocks: sources = [] } = target
+      check(typeof page === 'string' && /^[1-9]\d*$/.test(page), 'Expected a quoted Confluence page ID')
+      check(!seen.has(page), 'Duplicate Confluence page ' + page)
+      seen.add(page)
+      check(
+        /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(env.BOT_CLOUD_ID ?? ''),
+        'Invalid confluence-cloud-id'
+      )
+      check(env.BOT_EMAIL && env.BOT_TOKEN, 'Missing confluence-email or confluence-token')
+      check(
+        Array.isArray(rules) && Array.isArray(sources) && (rules.length || sources.length),
+        'Expected Confluence rules or blocks'
+      )
+      const blocks = new Map<string, string>()
+      for (const block of sources) {
+        keys(block, ['heading', 'file'])
+        const { heading, file } = block
+        check(
+          typeof heading === 'string' && heading.trim() && typeof file === 'string',
+          'Expected heading and file'
+        )
+        check(!blocks.has(heading.trim()), 'Duplicate Confluence heading ' + heading)
+        blocks.set(heading.trim(), exampleFile(env.GITHUB_WORKSPACE, file))
+      }
+      const pageRules = rules.map((rule) => {
+        keys(rule, ['pattern', 'replace'])
+        check(typeof rule.replace === 'string' && rule.replace, 'Expected Confluence replacement')
+        const replacement = render(rule.replace)
+        check(!/[<>&]/.test(replacement), 'Expected plain text replacement')
+        return compilePattern(rule.pattern, replacement)
+      })
+      return { page, tag, pageRules, blocks }
+    }
+    check(!('blocks' in target), 'blocks requires a Confluence page')
+    check(env.BOT_CLIENT && env.BOT_KEY, 'Missing client-id or private-key')
+    check(
+      typeof repo === 'string' && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.\.?$/.test(repo),
+      'Invalid repo'
+    )
+    const id = repo.toLowerCase()
+    check(!seen.has(id), 'Duplicate target ' + repo)
+    seen.add(id)
     if (target.event) {
       check(
         typeof target.event === 'string' && !target.rules && /^[\w.-]{1,100}$/.test(target.event),
