@@ -107,7 +107,7 @@ async function scanObjects(cwd, tree, rules) {
     }
 }
 export async function scanClone(url, base, token, rules, temp = process.env.RUNNER_TEMP || tmpdir()) {
-    const dir = await mkdtemp(join(temp, 'downstream-'));
+    const dir = await mkdtemp(join(temp, 'downstream-release-sync-'));
     try {
         const credentials = Buffer.from('x-access-token:' + token).toString('base64');
         git(dir, [

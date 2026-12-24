@@ -1,5 +1,5 @@
-name: Downstream
-description: Update version pins and documentation through pull requests or dispatch downstream workflows.
+name: downstream-release-sync
+description: Sync dependency versions and documentation across repositories through pull requests or trigger downstream workflows.
 branding:
   icon: git-pull-request
   color: blue
