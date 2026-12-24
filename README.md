@@ -1,36 +1,38 @@
 # Downstream Release Sync
 
-When you publish a release, Downstream Release Sync carries the change to the repositories that use it. In one workflow, this GitHub Action can open a pull request to update install commands in your docs, propose the new version in an app’s manifest, and trigger compatibility tests in another repository.
+When you publish a release, Downstream Release Sync carries the change to the repositories that use it.
 
 - **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
 - **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
-
-**No repositories or events are preconfigured.** Only repositories listed in `targets` are processed. A target with `rules` never sends a dispatch. A target with `event` sends only the named event when `dry-run` is false. Example files are never loaded automatically.
-
-Uses the GitHub.com REST API. The YAML parser is bundled. Inline configuration needs no checkout. File configuration reads from a trusted checkout of the caller.
 
 ## Set up the GitHub App
 
 You can register a new GitHub App or reuse one with the permissions and repository access below.
 
-1. Open the owning organization’s **Settings → Developer settings → GitHub Apps → New GitHub App** or [register a personal GitHub App](https://github.com/settings/apps/new). Choose a unique name and enter a homepage such as your repository URL. Leave callback URLs empty and uncheck **Active** under Webhook. The workflow initiates every request.
-2. Under **Repository permissions**, grant **Contents → Read and write**. For PR targets also grant **Pull requests → Read and write**. Keep the default Metadata read access. No organization permissions, event subscriptions or branch protection bypass are needed.
-3. Choose installation access appropriate to the owners of your targets. For one organization, choose **Only on this account**. Create the App. On its General page copy the **Client ID**. Under **Private keys**, select **Generate a private key** and save the downloaded PEM securely.
-4. Under **Install App**, choose each target owner and **Only select repositories**. Include every destination, including the caller when using `self`. Approve any pending permission changes on existing installations. For multiple owners the App must allow those installations.
-5. In each **calling** repo open **Settings → Secrets and variables → Actions → Secrets → New repository secret**. Alternatively use organization Actions secrets restricted to trusted calling repositories.
+Use `downstream-bot`, which appears on pull requests as `downstream-bot[bot]`. You can choose any available name otherwise. Downstream Release Sync detects the bot account for your App automatically, so you can keep the `DOWNSTREAM_BOT_*` secret names shown below.
+
+1. Open the owning organization’s **Settings → Developer settings → GitHub Apps → New GitHub App** or [register a personal GitHub App](https://github.com/settings/apps/new).
+   1. For **GitHub App name**, try `your-org-downstream-bot`, replacing `your-org` with your account or organization name.
+   1. For **Homepage URL**, enter your repository URL. Leave callback URLs empty and uncheck **Active** under Webhook. The workflow initiates every request.
+1. Under **Repository permissions**, grant **Contents → Read and write**. For PR targets also grant **Pull requests → Read and write**.
+   1. Keep the default Metadata read access. No organization permissions, event subscriptions or branch protection bypass are needed.
+1. Choose installation access appropriate to the owners of your targets. For one organization, choose **Only on this account**. Create the App.
+   1. On its General page copy the **Client ID**. Under **Private keys**, select **Generate a private key** and save the downloaded PEM securely.
+1. Under **Install App**, choose each target owner and **Only select repositories**. Include every destination, including the caller when using `self`. Approve any pending permission changes on existing installations.
+   1. For multiple owners the App must allow those installations.
+1. In each **calling** repo open **Settings → Secrets and variables → Actions → Secrets → New repository secret**. Alternatively use organization Actions secrets restricted to trusted calling repositories.
 
 | Actions secret | Value |
 | --- | --- |
 | `DOWNSTREAM_BOT_CLIENT_ID` | App Client ID from General. The numeric installation ID and OAuth client secret are unrelated. |
 | `DOWNSTREAM_BOT_PRIVATE_KEY` | Entire PEM text, including BEGIN and END lines and original line breaks. |
 
-A destination only needs these secrets if its own workflow authenticates as the App too. Keep the PEM out of git, logs and artifacts. Rotate by generating a new key, updating the secret, testing and deleting the old key. Anyone who can use the key can act across the App's installations. Protect the caller workflow and configuration, pin the Action to a reviewed commit, and never run it on untrusted pull request code.
-
+A destination only needs these secrets if its own workflow authenticates as the App too. Keep the PEM out of git, logs and artifacts.
 See GitHub's [App registration guide](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) and [installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app).
 
 ## Run a preview
 
-The examples pin [Downstream Release Sync v0.1.1](https://github.com/JSChronicles/downstream-release-sync/releases/tag/v0.1.1) by its full commit SHA. When upgrading, review the [release notes](https://github.com/JSChronicles/downstream-release-sync/releases) and update both the SHA and the version comment. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
+The examples pin Downstream Release Sync v0.1.1 by its full commit SHA. When upgrading, review the [release notes](https://github.com/JSChronicles/downstream-release-sync/releases) and update both the SHA and the version comment. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
 
 Save [this example](examples/downstream.yml) as `.github/downstream-release-sync.yml` in the caller.
 
@@ -83,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@9748d05a6e41d8804f32e3319c5cbbb4be93d6fa # v0.1.1
+      - uses: JSChronicles/downstream-release-sync@v0.1.4
         id: sync
         with:
           config: .github/downstream-release-sync.yml
@@ -127,7 +129,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@9748d05a6e41d8804f32e3319c5cbbb4be93d6fa # v0.1.1
+      - uses: JSChronicles/downstream-release-sync@v0.1.4
         with:
           config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
