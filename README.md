@@ -1,6 +1,6 @@
 # Downstream
 
-Use one GitHub Action to keep manifest versions, dependency pins, READMEs and documentation in sync across repositories. Choose an update method for each repository.
+When you publish a release, Downstream carries the change to the repositories that use it. In one workflow, this GitHub Action can open a pull request to update install commands in your docs, propose the new version in an app’s manifest, and trigger compatibility tests in another repository.
 
 - **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
 - **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
