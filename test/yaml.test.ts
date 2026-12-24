@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,7 +17,7 @@ const env = {
 }
 
 test('file configuration updates README, Markdown and MDX without touching JSX or other paths', async () => {
-  const [docs, consumer] = configure({ ...env, BOT_CONFIG: 'examples/downstream.yml' })
+  const [docs, consumer] = configure({ ...env, BOT_CONFIG: 'examples/downstream-release-sync.yml' })
   assert.equal(docs.repo, 'org/docs')
   assert.equal(consumer.repo, 'example-org/consumer')
   const paths = ['README.md', 'docs/start.md', 'docs/api/guide.mdx', 'docs/ignore.html', 'other.md']
@@ -74,11 +74,84 @@ test('use the caller default only when no explicit file or inline targets are su
 test('reject conflicting, malformed or ambiguous configuration', () => {
   for (const inputs of [
     { BOT_CONFIG: '../outside.yaml' },
-    { BOT_CONFIG: 'examples/downstream.yml', BOT_TARGETS: '[]' },
+    { BOT_CONFIG: 'examples/downstream-release-sync.yml', BOT_TARGETS: '[]' },
     { BOT_TARGETS: '- repo: [' },
     { BOT_TARGETS: '- repo: self\n  repo: org/child\n  event: test' },
     { BOT_TARGETS: 'targets: []\nother: true' },
     { BOT_TARGETS: '- &item {repo: self, event: test}\n- *item' }
   ])
     assert.throws(() => configure({ ...env, ...inputs }))
+})
+
+test('reuse caller versions in documentation and a dispatch without a tag', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'bot-versions-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  writeFileSync(join(root, '.terraform-version'), '1.12.2\r\n')
+  writeFileSync(join(root, 'pyproject.toml'), '[project]\nrequires-python = ">=3.14,<3.15"\n')
+  const config = readFileSync(new URL('../examples/runtime-versions.yml', import.meta.url), 'utf8')
+  writeFileSync(join(root, 'versions.yml'), config)
+  const inputs = { ...env, GITHUB_WORKSPACE: root, BOT_TAG: '', BOT_CONFIG: 'versions.yml' }
+  const [docs, consumer] = configure(inputs)
+  assert.deepEqual(consumer.payload, {
+    python_version: '3.14',
+    terraform_version: '1.12.2',
+    node_version: '26'
+  })
+  assert.ok(docs.rules)
+  const original = '  python-version: \'3.13\'\r\nterraform_version = "1.0.0"\r\nKeep 3.13\r\n'
+  const paths = [
+    'README.md',
+    'docs/setup.md',
+    'docs/cloud/setup.mdx',
+    'other.md',
+    '.github/workflows/build.yaml'
+  ]
+  const tree = paths.map((path) => ({ path, mode: '100644', sha: path }))
+  const changes = await scan({ tree }, docs.rules, async () => original)
+  assert.deepEqual(
+    changes.map((c) => c.path),
+    paths.slice(0, 3)
+  )
+  const python = original.replace("'3.13'", "'3.14'")
+  assert.equal(changes[0].content, python)
+  for (const change of changes.slice(1)) assert.equal(change.content, python.replace('1.0.0', '1.12.2'))
+  assert.deepEqual(
+    await scan(
+      { tree },
+      docs.rules,
+      async (path) => changes.find((c) => c.path === path)?.content ?? original
+    ),
+    []
+  )
+  writeFileSync(
+    join(root, 'pyproject.toml'),
+    'requires-python = ">=3.14,<3.15"\nrequires-python = ">=3.15,<3.16"'
+  )
+  assert.throws(() => configure(inputs), /one match/)
+})
+
+test('reject invalid version sources and preserve the default event fields', () => {
+  const inline = (variables: unknown) =>
+    configure({
+      ...env,
+      BOT_TARGETS: JSON.stringify({ variables, targets: [{ repo: 'self', event: 'test' }] })
+    })
+  for (const variables of [
+    null,
+    [],
+    { tag: '1.0' },
+    { version: '2' },
+    { python: 3.14 },
+    { python: '3.14\n3.15' },
+    { python: { file: '../other' } },
+    { python: { file: 'README.md', pattern: '^no_match$' } },
+    { python: { file: 'README.md', pattern: '^#' } }
+  ]) {
+    assert.throws(() => inline(variables))
+  }
+  assert.deepEqual(inline({ python: '3.14' })[0].payload, {
+    tag: env.BOT_TAG,
+    version: '2.3.4',
+    release_sha: env.BOT_SHA
+  })
 })

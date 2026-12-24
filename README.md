@@ -32,9 +32,9 @@ See GitHub's [App registration guide](https://docs.github.com/en/apps/creating-g
 
 ## Run a preview
 
-The examples pin Downstream Release Sync v0.1.1 by its full commit SHA. When upgrading, review the [release notes](https://github.com/JSChronicles/downstream-release-sync/releases) and update both the SHA and the version comment. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
+The examples use a release tag. When upgrading, review the [release notes](https://github.com/JSChronicles/downstream-release-sync/releases) and refresh your Actions lockfile. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
 
-Save [this example](examples/downstream.yml) as `.github/downstream-release-sync.yml` in the caller.
+Save [this example](examples/downstream-release-sync.yml) as `.github/downstream-release-sync.yml` in the caller.
 
 ```yaml
 targets:
@@ -56,10 +56,10 @@ targets:
         dependency: widget
 ```
 
-Next, add `.github/workflows/downstream-release-sync.yml`. Adapt the repository names and match patterns to your files. This example expects a README line like `Current release: v1.2.3` and a `widget` dependency in the consumer repository.
+Next, add `.github/workflows/downstream-release-sync.yaml`. Adapt the repository names and match patterns to your files. This example expects a README line like `Current release: v1.2.3` and a `widget` dependency in the consumer repository.
 
 ```yaml
-name: Update downstream repositories
+name: Downstream Release Sync
 on:
   workflow_dispatch:
     inputs:
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.1.4
+      - uses: JSChronicles/downstream-release-sync@v0.2.0
         id: sync
         with:
           config: .github/downstream-release-sync.yml
@@ -95,9 +95,9 @@ jobs:
           tag: ${{ inputs.tag }}
 ```
 
-Run **Actions → Update downstream repositories → Run workflow** on a trusted branch. For the sample above, enter a tag such as `v1.2.3`. Leave **Preview only** checked. Inspect the filenames in the step log, then rerun with it unchecked to open PRs or send events. A preview uses read access and cannot confirm write permissions or receiver success. To automate after publishing, call the same step in your release job with its tag and commit outputs and `dry-run: 'false'`.
+Run **Actions → Downstream Release Sync → Run workflow** on a trusted branch. For the sample above, enter a tag such as `v1.2.3`. Leave **Preview only** checked. Inspect the filenames in the step log, then rerun with it unchecked to open PRs or send events. A preview uses read access and cannot confirm write permissions or receiver success. To automate after publishing, call the same step in your release job with its tag and commit outputs and `dry-run: 'false'`.
 
-When you omit `config` and `targets`, the Action reads only `.github/downstream-release-sync.yml`. The examples specify this path explicitly for compatibility with v0.1.1. GitHub [does not expose the secrets context to composite actions](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#secrets-context), so pass the two credentials explicitly under `with`. Keep them out of the YAML configuration file.
+When you omit `config` and `targets`, the Action reads only `.github/downstream-release-sync.yml`. GitHub [does not expose the secrets context to composite actions](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#secrets-context), so pass the two credentials explicitly under `with`. Keep them out of the YAML configuration file.
 
 ## Run manually without publishing a release
 
@@ -105,10 +105,10 @@ Use the `workflow_dispatch` workflow above and enter one `tag` for all targets. 
 
 ## Run automatically on release
 
-After previewing your rules, use this workflow in the parent repository. The checkout supplies `.github/downstream-release-sync.yml` from the released commit, so make sure the file exists there.
+After previewing your rules, use this release trigger in the same `.github/workflows/downstream-release-sync.yaml` file in the parent repository. The checkout supplies `.github/downstream-release-sync.yml` from the released commit, so make sure the file exists there.
 
 ```yaml
-name: Sync downstream on release
+name: Downstream Release Sync
 on:
   release:
     types: [published]
@@ -129,7 +129,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.1.4
+      - uses: JSChronicles/downstream-release-sync@v0.2.0
         with:
           config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
@@ -166,7 +166,7 @@ Inline `targets` bypasses the default file. Do not supply both `config` and `tar
 | Input | Meaning |
 | --- | --- |
 | `client-id`, `private-key` | Required App credentials |
-| `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream-release-sync.yml`. The YAML file must contain a top-level `targets` list. |
+| `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream-release-sync.yml`. The YAML file requires a top-level `targets` list and can also define `variables`. |
 | `targets` | Inline YAML list of repositories. |
 | `tag` | Optional `vX.Y.Z` override for every target. Leave blank for automatic detection. |
 | `release-sha` | Full Git commit ID in lowercase hexadecimal (40 digits for SHA-1 or 64 for SHA-256). Defaults to the workflow SHA. Supply the actual published commit if it differs, especially for manual runs. |
@@ -207,7 +207,7 @@ Pattern rules can edit any regular UTF-8 text file, including Markdown (`.md`), 
 
 ## Ecosystem rules
 
-Use `ecosystem` with either `key` for the project's own version or `dependency` for a named package. All targets share the same version for a run. For example, a Widget release can update its own PowerShell manifest and the Widget requirement in another repo. Replace the paths and repo names in [the sample](examples/powershell.yml) before use.
+Use `ecosystem` with either `key` for the project's own version or `dependency` for a named package. Ecosystem shortcuts share the release version for a run. For example, a Widget release can update its own PowerShell manifest and the Widget requirement in another repo. Replace the paths and repo names in [the sample](examples/powershell.yml) before use.
 
 ```yaml
 targets:
@@ -261,6 +261,31 @@ Use literal three-part versions unless noted above. The bot edits existing value
 
 **Lockfiles are excluded from scanning and editing**, even for pattern rules. The scanner recognizes `*.lock`, `*.lockfile`, common structured lock names such as `package-lock.json`, `pnpm-lock.yaml`, `packages.lock.json` and `.terraform.lock.hcl`, plus files such as `go.sum`, `bun.lockb` and `Package.resolved`. Add custom lockfile names to `exclude`. A shallow clone includes the tracked lockfiles in its Git objects, but the scanner skips their contents. The Action never runs package managers to regenerate them.
 
+## Sync tool versions in documentation
+
+Define `variables` alongside `targets` to reuse a version in README examples, documentation, and custom event payloads. A release tag is optional when the rules only use these variables. The [runtime versions example](examples/runtime-versions.yml) reads the Python lower bound from `pyproject.toml`, reads Terraform from `.terraform-version`, and sends both versions to a consumer.
+
+```yaml
+variables:
+  python_version: '3.14'
+  terraform_version:
+    file: .terraform-version
+
+targets:
+  - repo: self
+    rules:
+      - files: [README.md, 'docs/**/*.md', 'docs/**/*.mdx']
+        pattern: '(Python )\d+\.\d+(?![.\d])'
+        replace: '{{1}}{{python_version}}'
+      - files: ['docs/**/*.md']
+        pattern: '(Terraform )\d+\.\d+\.\d+(?![.\d])'
+        replace: '{{1}}{{terraform_version}}'
+```
+
+Quote literal versions so YAML preserves values like `'3.10'`. File paths resolve inside the caller's checked-out workspace. The action trims surrounding whitespace from version files. For a manifest, add a `pattern` with exactly one match and one capture group containing the version. Missing or ambiguous sources stop the run before any updates.
+
+Use lowercase names starting with a letter and containing letters, digits or underscores. Built-in names are reserved. Variables are available in `replace` and explicit `payload` strings. The default event payload stays unchanged. Use only trusted, non-sensitive version files and patterns.
+
 ## Write rules
 
 Rules run in order on each matching UTF-8 file. Use repository-relative paths with forward slashes. Node's [glob matcher](https://nodejs.org/api/path.html#pathmatchesglobpath-pattern) supports `*` and `**`. Include hidden directories explicitly, for example `.github/*.toml`. A rule must match text at least once across its files unless `optional: true`. An already current version counts as a match. Include both old and new text in a pattern when you want repeatable literal edits.
@@ -298,6 +323,8 @@ These TOML shortcuts target quoted three-part versions and skip comments and mul
 Patterns are global, multiline, Unicode JavaScript regular expressions. Single-quoted YAML strings preserve regex backslashes. Replacements accept `{{0}}` for the full match, numbered captures like `{{1}}`, and the same variables as dispatch payloads, including `{{source}}` (owner/repo), `{{tag}}`, `{{version}}` (without v), `{{release_sha}}` and `{{image_digest}}`. Use trusted patterns and avoid interpolating untrusted event strings into YAML.
 
 ## Send an optional repository event
+
+Use `.github/workflows/downstream-release-sync.yaml` and the display name **Downstream Release Sync** in the receiving repository too. Keep the event project-specific, such as `emberpost_released`. The receiver controls how to merge. For example, [setup-emberpost](https://github.com/JSChronicles/setup-emberpost) reads the repository variable `DOWNSTREAM_UPDATE_MODE` and either leaves a PR for review (`pull-request`, the default) or merges its verified update with the App’s bypass (`auto-merge`). This variable applies to that receiving workflow only.
 
 Choose an event name that your receiving workflow listens for. For example, a release workflow can ask a consumer to run its compatibility tests.
 

@@ -42,7 +42,52 @@ function workspaceFile(workspace, file) {
     }
     return readFileSync(path, 'utf8');
 }
-export function loadTargets(env) {
+function readVariables(input, workspace) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
+        throw new Error('Expected variables to be a mapping');
+    }
+    const values = {};
+    for (const [name, definition] of Object.entries(input)) {
+        if (!/^[a-z][a-z0-9_]*$/.test(name) ||
+            ['source', 'tag', 'version', 'release_sha', 'image_digest'].includes(name)) {
+            throw new Error('Invalid or reserved variable name: ' + name);
+        }
+        let value;
+        if (typeof definition === 'string') {
+            value = definition;
+        }
+        else {
+            if (!definition ||
+                typeof definition !== 'object' ||
+                Array.isArray(definition) ||
+                Object.keys(definition).some((key) => key !== 'file' && key !== 'pattern') ||
+                typeof definition.file !== 'string' ||
+                !definition.file) {
+                throw new Error('Expected a version string or file for ' + name);
+            }
+            const text = workspaceFile(workspace, definition.file);
+            if (definition.pattern === undefined) {
+                value = text.trim();
+            }
+            else {
+                if (typeof definition.pattern !== 'string' || !definition.pattern)
+                    throw new Error('Invalid pattern for ' + name);
+                const matches = text.matchAll(new RegExp(definition.pattern, 'gmu'));
+                const match = matches.next().value;
+                if (!match?.[1] || match.length !== 2 || !matches.next().done) {
+                    throw new Error('Expected one match with one capture group for ' + name);
+                }
+                value = match[1];
+            }
+        }
+        if (!/^v?\d+(?:\.\d+)*(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(value)) {
+            throw new Error('Expected a single version for ' + name);
+        }
+        values[name] = value;
+    }
+    return values;
+}
+export function loadConfig(env) {
     const inline = env.BOT_TARGETS;
     const configured = env.BOT_CONFIG?.trim();
     if (configured && inline?.trim()) {
@@ -61,13 +106,16 @@ export function loadTargets(env) {
             (error instanceof Error && 'reason' in error ? error.reason : 'check syntax'));
     }
     if (!file && Array.isArray(parsed))
-        return parsed;
+        return { targets: parsed, variables: {} };
     if (!parsed ||
         typeof parsed !== 'object' ||
         !('targets' in parsed) ||
         !Object.hasOwn(parsed, 'targets') ||
-        Object.keys(parsed).length !== 1) {
-        throw new Error('Expected a single top-level targets key');
+        Object.keys(parsed).some((key) => key !== 'targets' && key !== 'variables')) {
+        throw new Error('Expected targets and optional variables');
     }
-    return parsed.targets;
+    return {
+        targets: parsed.targets,
+        variables: 'variables' in parsed ? readVariables(parsed.variables, env.GITHUB_WORKSPACE) : {}
+    };
 }

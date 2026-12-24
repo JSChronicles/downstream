@@ -1,0 +1,23 @@
+variables:
+  python_version:
+    file: pyproject.toml
+    pattern: '^requires-python\s*=\s*">=(\d+\.\d+),'
+  terraform_version:
+    file: .terraform-version
+  node_version: '26'
+
+targets:
+  - repo: self
+    rules:
+      - files: [README.md, 'docs/**/*.md', 'docs/**/*.mdx']
+        pattern: '(python-version:[ \t]*[''"]?)\d+\.\d+(?:\.\d+)?(?=[''"]?[ \t]*\r?$)'
+        replace: '{{1}}{{python_version}}'
+      - files: ['docs/**/*.md', 'docs/**/*.mdx']
+        pattern: '(terraform_version[ \t]*=[ \t]*")\d+\.\d+\.\d+(?=")'
+        replace: '{{1}}{{terraform_version}}'
+  - repo: example-org/consumer
+    event: runtime_versions_updated
+    payload:
+      python_version: '{{python_version}}'
+      terraform_version: '{{terraform_version}}'
+      node_version: '{{node_version}}'

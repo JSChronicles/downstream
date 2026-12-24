@@ -1,6 +1,6 @@
 import { isGitObjectId } from './git-id.js';
 import { posix } from 'node:path';
-import { loadTargets, releaseTag } from './config.js';
+import { loadConfig, releaseTag } from './config.js';
 import { ecosystemRule } from './ecosystems.js';
 function check(ok, message) {
     if (!ok)
@@ -106,7 +106,7 @@ export function configure(env) {
     check(['true', 'false'].includes(env.BOT_DRY ?? ''), 'Invalid dry-run');
     check(isGitObjectId(release_sha), 'Invalid release-sha');
     check(!image_digest || /^sha256:[a-f0-9]{64}$/.test(image_digest), 'Invalid image-digest');
-    const targets = loadTargets(env);
+    const { targets, variables } = loadConfig(env);
     check(Array.isArray(targets) && targets.length, 'Expected a nonempty targets array');
     const seen = new Set();
     return targets.map((target) => {
@@ -117,13 +117,14 @@ export function configure(env) {
         check(!seen.has(id), 'Duplicate target ' + repo);
         seen.add(id);
         const values = {
+            ...variables,
             source,
             tag,
             version: tag.slice(1),
             release_sha,
             image_digest
         };
-        const render = (text) => text.replace(/\{\{([a-z_]+)\}\}/g, (_, key) => {
+        const render = (text) => text.replace(/\{\{([a-z_][a-z0-9_]*)\}\}/g, (_, key) => {
             if (!tag && (key === 'tag' || key === 'version')) {
                 throw new Error(repo + ' needs a tag. Pass the tag input for manual runs.');
             }
