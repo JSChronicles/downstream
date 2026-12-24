@@ -4,7 +4,7 @@ Run these commands from the `downstream-release-sync` repository root with Node 
 
 ```powershell
 node tools/benchmark.ts C:/src/project
-node tools/benchmark.ts C:/src/project C:/src/project/.github/downstream.yml v2.3.4 5
+node tools/benchmark.ts C:/src/project C:/src/project/.github/downstream-release-sync.yml v2.3.4 5
 ```
 
 The first command runs Markdown and 30-extension text workloads. The synthetic search replaces literal 0.14.0 versions in memory to exercise the scanner. It is a stress test, not a release plan. The second command benchmarks your actual YAML rules with a simulated tag and five passes. Use a trusted edit-only config. Each target is tested against the same directory. For different repositories, run separately with the matching target. The source placeholder is `sample/self`.

@@ -11,7 +11,7 @@ inputs:
     description: GitHub App PEM private key
     required: true
   config:
-    description: Workspace-relative YAML file (defaults to .github/downstream.yml unless targets is provided)
+    description: Workspace-relative YAML file (defaults to .github/downstream-release-sync.yml unless targets is provided)
   targets:
     description: Inline YAML list of repositories, mutually exclusive with config
   tag:

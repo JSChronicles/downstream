@@ -32,7 +32,7 @@ See GitHub's [App registration guide](https://docs.github.com/en/apps/creating-g
 
 The examples pin [Downstream Release Sync v0.1.1](https://github.com/JSChronicles/downstream-release-sync/releases/tag/v0.1.1) by its full commit SHA. When upgrading, review the [release notes](https://github.com/JSChronicles/downstream-release-sync/releases) and update both the SHA and the version comment. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
 
-Save [this example](examples/downstream.yml) as `.github/downstream.yml` in the caller.
+Save [this example](examples/downstream.yml) as `.github/downstream-release-sync.yml` in the caller.
 
 ```yaml
 targets:
@@ -86,6 +86,7 @@ jobs:
       - uses: JSChronicles/downstream-release-sync@9748d05a6e41d8804f32e3319c5cbbb4be93d6fa # v0.1.1
         id: sync
         with:
+          config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
           private-key: ${{ secrets.DOWNSTREAM_BOT_PRIVATE_KEY }}
           dry-run: ${{ inputs.preview }}
@@ -94,7 +95,7 @@ jobs:
 
 Run **Actions → Update downstream repositories → Run workflow** on a trusted branch. For the sample above, enter a tag such as `v1.2.3`. Leave **Preview only** checked. Inspect the filenames in the step log, then rerun with it unchecked to open PRs or send events. A preview uses read access and cannot confirm write permissions or receiver success. To automate after publishing, call the same step in your release job with its tag and commit outputs and `dry-run: 'false'`.
 
-The Action reads `.github/downstream.yml` from the caller checkout by default. Set `config` only for a different path. GitHub [does not expose the secrets context to composite actions](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#secrets-context), so pass the two credentials explicitly under `with`. Keep them out of the YAML configuration file.
+When you omit `config` and `targets`, the Action reads only `.github/downstream-release-sync.yml`. The examples specify this path explicitly for compatibility with v0.1.1. GitHub [does not expose the secrets context to composite actions](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#secrets-context), so pass the two credentials explicitly under `with`. Keep them out of the YAML configuration file.
 
 ## Run manually without publishing a release
 
@@ -102,7 +103,7 @@ Use the `workflow_dispatch` workflow above and enter one `tag` for all targets. 
 
 ## Run automatically on release
 
-After previewing your rules, use this workflow in the parent repository. The checkout supplies `.github/downstream.yml` from the released commit, so make sure the file exists there.
+After previewing your rules, use this workflow in the parent repository. The checkout supplies `.github/downstream-release-sync.yml` from the released commit, so make sure the file exists there.
 
 ```yaml
 name: Sync downstream on release
@@ -128,6 +129,7 @@ jobs:
           persist-credentials: false
       - uses: JSChronicles/downstream-release-sync@9748d05a6e41d8804f32e3319c5cbbb4be93d6fa # v0.1.1
         with:
+          config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
           private-key: ${{ secrets.DOWNSTREAM_BOT_PRIVATE_KEY }}
 ```
@@ -162,7 +164,7 @@ Inline `targets` bypasses the default file. Do not supply both `config` and `tar
 | Input | Meaning |
 | --- | --- |
 | `client-id`, `private-key` | Required App credentials |
-| `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream.yml`. The YAML file must contain a top-level `targets` list. |
+| `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream-release-sync.yml`. The YAML file must contain a top-level `targets` list. |
 | `targets` | Inline YAML list of repositories. |
 | `tag` | Optional `vX.Y.Z` override for every target. Leave blank for automatic detection. |
 | `release-sha` | Full Git commit ID in lowercase hexadecimal (40 digits for SHA-1 or 64 for SHA-256). Defaults to the workflow SHA. Supply the actual published commit if it differs, especially for manual runs. |

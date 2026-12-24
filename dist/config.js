@@ -48,7 +48,7 @@ export function loadTargets(env) {
     if (configured && inline?.trim()) {
         throw new Error('Provide config or targets, not both');
     }
-    const file = inline?.trim() ? undefined : configured || '.github/downstream.yml';
+    const file = inline?.trim() ? undefined : configured || '.github/downstream-release-sync.yml';
     const text = file ? workspaceFile(env.GITHUB_WORKSPACE, file) : inline;
     let parsed;
     try {

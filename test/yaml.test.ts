@@ -55,9 +55,15 @@ test('use the caller default only when no explicit file or inline targets are su
   const root = mkdtempSync(join(tmpdir(), 'bot-defaults-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const inputs = { ...env, GITHUB_WORKSPACE: root, BOT_CONFIG: '', BOT_TARGETS: '' }
-  assert.throws(() => configure(inputs), /Missing .github\/downstream.yml/)
+  assert.throws(() => configure(inputs), /Missing \.github\/downstream-release-sync\.yml/)
   mkdirSync(join(root, '.github'))
-  writeFileSync(join(root, '.github/downstream.yml'), 'targets: [{repo: self, event: default_event}]')
+  writeFileSync(join(root, '.github/downstream.yml'), 'targets: [{repo: self, event: legacy_event}]')
+  assert.throws(() => configure(inputs), /Missing \.github\/downstream-release-sync\.yml/)
+  const defaultFile = '.github/downstream-release-sync.yml'
+  assert.throws(() => configure({ ...inputs, BOT_CONFIG: defaultFile }), /Missing/)
+  writeFileSync(join(root, defaultFile), 'targets: [')
+  assert.throws(() => configure(inputs), /Invalid YAML in .*downstream-release-sync/)
+  writeFileSync(join(root, defaultFile), 'targets: [{repo: self, event: default_event}]')
   writeFileSync(join(root, 'custom.yml'), 'targets: [{repo: self, event: custom_event}]')
   assert.equal(configure(inputs)[0].event, 'default_event')
   assert.equal(configure({ ...inputs, BOT_CONFIG: 'custom.yml' })[0].event, 'custom_event')
