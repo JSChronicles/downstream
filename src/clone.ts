@@ -90,8 +90,7 @@ async function scanObjects(cwd: string, tree: Entry[], rules: Matcher[]) {
       if (!match || !isGitObjectId(match[1]) || match[1] !== sha) throw new Error('Missing local Git blob')
       const bytes = await take(Number(match[2]))
       if ((await take(1))[0] !== 10) throw new Error('Invalid Git blob terminator')
-      if (bytes.includes(0)) throw new Error('Cannot update binary file')
-      return utf8.decode(bytes)
+      return bytes
     })
     child.stdin.end()
     if ((await closed) !== 0) throw new Error('Git object reader failed')

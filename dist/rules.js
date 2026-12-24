@@ -1,4 +1,5 @@
 import { isGitObjectId } from './git-id.js';
+import { isUtf8 } from 'node:buffer';
 import { posix } from 'node:path';
 import { loadConfig, releaseTag } from './config.js';
 import { ecosystemRule } from './ecosystems.js';
@@ -180,7 +181,7 @@ function isLockfile(path) {
 }
 export async function scan(tree, rules, read) {
     check(!tree.truncated, 'GitHub truncated the recursive tree, refusing a partial update');
-    const counts = rules.map(() => 0);
+    const counts = rules.map(() => ({ matches: 0, skipped: false, scanned: false }));
     const changes = [];
     for (const { path, sha, mode } of tree.tree) {
         if (!['100644', '100755'].includes(mode) || path.startsWith('.github/workflows/') || isLockfile(path))
@@ -188,18 +189,33 @@ export async function scan(tree, rules, read) {
         const active = rules.map((rule) => rule.matches(path));
         if (!active.some(Boolean))
             continue;
-        const original = await read(sha);
+        const blob = await read(sha);
+        if (typeof blob !== 'string' && (blob.includes(0) || !isUtf8(blob))) {
+            const file = encodeURIComponent(path).replaceAll('%2F', '/');
+            console.warn('::warning::Skipping binary or invalid UTF-8 file: ' + file);
+            active.forEach((selected, i) => {
+                if (selected)
+                    counts[i].skipped = true;
+            });
+            continue;
+        }
+        const original = typeof blob === 'string' ? blob : blob.toString('utf8');
         let content = original;
         for (const [i, rule] of rules.entries()) {
             if (!active[i])
                 continue;
             const result = rule.apply(content);
-            counts[i] += result.count;
+            counts[i].scanned = true;
+            counts[i].matches += result.count;
             content = result.text;
         }
         if (content !== original)
             changes.push({ path, mode, type: 'blob', content });
     }
-    counts.forEach((count, i) => check(count || rules[i].optional, 'No matches for rule ' + (i + 1)));
+    counts.forEach(({ matches, skipped, scanned }, i) => {
+        if (skipped && !scanned)
+            return;
+        check(matches || rules[i].optional, 'No matches for rule ' + (i + 1));
+    });
     return changes;
 }

@@ -46,6 +46,8 @@ async function checkClone(t: import('node:test').TestContext, format: string) {
   writeFileSync(join(repo, 'guide with spaces.md'), original)
   writeFileSync(join(repo, 'README.md'), 'old\n')
   writeFileSync(join(repo, 'Cargo.lock'), Buffer.from([0]))
+  writeFileSync(join(repo, 'binary.dat'), Buffer.from([65, 0, 66]))
+  writeFileSync(join(repo, 'bad.md'), Buffer.from([0xff]))
   git('add', '.')
   git('commit', '-qm', 'release')
   const head = git('rev-parse', 'HEAD')

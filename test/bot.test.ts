@@ -134,6 +134,35 @@ function mock(pulls: ReturnType<typeof botPull>[] = []) {
   return { api: api as Api, calls }
 }
 
+test('skip binary and invalid UTF-8 blobs without masking real read or rule failures', async (t) => {
+  const warning = t.mock.method(console, 'warn', () => {})
+  const { api, calls } = mock()
+  const blobs = new Map([
+    ['a.toml', Buffer.from([65, 0, 66])],
+    ['b.toml', Buffer.from([0xff])]
+  ])
+  const read = (async (token: string, url: string, data?: unknown, method?: string) => {
+    const blob = blobs.get(url.split('/').at(-1)!)
+    if (blob) return { encoding: 'base64', content: blob.toString('base64') }
+    return api(token, url, data, method)
+  }) as Api
+  assert.deepEqual(await runTarget(target, env, read), { status: 'unchanged', files: [] })
+  assert.equal(warning.mock.callCount(), 2)
+  assert.ok(!calls.some((c) => c.path === '/pulls'))
+  blobs.set('b.toml', Buffer.from('unrelated'))
+  await assert.rejects(runTarget(target, env, read), /No matches/)
+  blobs.delete('b.toml')
+  const result = await runTarget(target, env, read)
+  assert.equal(result.status, 'opened')
+  assert.deepEqual(result.files, ['b.toml'])
+  await assert.rejects(
+    scan({ tree: [entry('a.toml')] }, target.rules!, async () => {
+      throw new Error('Read failed')
+    }),
+    /Read failed/
+  )
+})
+
 test('one scoped token, multi-file commit and PR, duplicate run reuses PR', async () => {
   const { api, calls } = mock()
   assert.equal((await runTarget(target, env, api)).status, 'opened')

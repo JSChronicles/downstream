@@ -91,9 +91,7 @@ async function scanObjects(cwd, tree, rules) {
             const bytes = await take(Number(match[2]));
             if ((await take(1))[0] !== 10)
                 throw new Error('Invalid Git blob terminator');
-            if (bytes.includes(0))
-                throw new Error('Cannot update binary file');
-            return utf8.decode(bytes);
+            return bytes;
         });
         child.stdin.end();
         if ((await closed) !== 0)

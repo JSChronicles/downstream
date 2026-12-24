@@ -128,9 +128,7 @@ async function scanParent(call: Call, base: string, rules: Matcher[]) {
   const changes = await scan(listing, rules, async (sha) => {
     const blob = await call<{ encoding: string; content: string }>('/git/blobs/' + sha)
     if (blob.encoding !== 'base64') throw new Error('Expected base64 Git blob')
-    const bytes = Buffer.from(blob.content, 'base64')
-    if (bytes.includes(0)) throw new Error('Cannot update binary file')
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
+    return Buffer.from(blob.content, 'base64')
   })
   return { sha: snapshot.sha, tree, changes }
 }
