@@ -172,7 +172,13 @@ test('dispatch release metadata and revoke on failure', async () => {
   await runTarget(child, env, api)
   assert.deepEqual(calls[2].body, {
     event_type: 'widget_released',
-    client_payload: { tag: 'v2.1.0', version: '2.1.0', image_digest, release_sha: env.BOT_SHA }
+    client_payload: {
+      source: env.GITHUB_REPOSITORY,
+      tag: 'v2.1.0',
+      version: '2.1.0',
+      image_digest,
+      release_sha: env.BOT_SHA
+    }
   })
   await assert.rejects(
     runTarget(child, env, async (...args) => {
@@ -212,7 +218,7 @@ test('docs only, custom payload and optional rule', async () => {
   assert.ok(t.rules)
   const out = await scan({ tree: [entry('README.md')] }, t.rules, async () => 'old link')
   assert.equal(out[0].content, 'new link')
-  assert.deepEqual(dispatch.payload, { from: 'org/parent' })
+  assert.deepEqual(dispatch.payload, { source: 'org/parent', from: 'org/parent' })
 })
 
 test('child edits use the cloned commit and tree, without tree or blob GETs', async () => {
@@ -408,4 +414,20 @@ test('recognizes full SHA-256 PR markers and legacy bodies, ignoring invalid IDs
     const result = await runTarget(target, env, api)
     assert.deepEqual(result.closed ?? [], length === 64 ? [1, 2] : [])
   }
+})
+
+test('dispatch reserves one field for the caller and rejects conflicting sources', () => {
+  const dispatch = (payload: Record<string, string>) =>
+    config([{ repo: 'org/child', event: 'sync', payload }], { BOT_TAG: '' })[0].payload
+  const fields = Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['field' + i, 'value']))
+  const expected = { ...fields, source: env.GITHUB_REPOSITORY }
+  assert.deepEqual(dispatch(fields), expected)
+  assert.deepEqual(dispatch({ ...fields, source: '{{source}}' }), expected)
+  assert.deepEqual(dispatch({ source: env.GITHUB_REPOSITORY }), { source: env.GITHUB_REPOSITORY })
+  assert.throws(() => dispatch({ ...fields, extra: 'value' }), /nine payload fields/)
+  assert.throws(() => dispatch({ source: 'another/repo' }), /source must match/)
+  assert.throws(
+    () => config([{ repo: 'org/child', event: 'sync' }], { GITHUB_REPOSITORY: '' }),
+    /template value source/
+  )
 })

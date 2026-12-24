@@ -93,6 +93,7 @@ test('reuse caller versions in documentation and a dispatch without a tag', asyn
   const inputs = { ...env, GITHUB_WORKSPACE: root, BOT_TAG: '', BOT_CONFIG: 'versions.yml' }
   const [docs, consumer] = configure(inputs)
   assert.deepEqual(consumer.payload, {
+    source: env.GITHUB_REPOSITORY,
     python_version: '3.14',
     terraform_version: '1.12.2',
     node_version: '26'
@@ -150,6 +151,7 @@ test('reject invalid version sources and preserve the default event fields', () 
     assert.throws(() => inline(variables))
   }
   assert.deepEqual(inline({ python: '3.14' })[0].payload, {
+    source: env.GITHUB_REPOSITORY,
     tag: env.BOT_TAG,
     version: '2.3.4',
     release_sha: env.BOT_SHA

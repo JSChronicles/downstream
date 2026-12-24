@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.2.0
+      - uses: JSChronicles/downstream-release-sync@v0.3.0
         id: sync
         with:
           config: .github/downstream-release-sync.yml
@@ -129,7 +129,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.2.0
+      - uses: JSChronicles/downstream-release-sync@v0.3.0
         with:
           config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
@@ -284,7 +284,7 @@ targets:
 
 Quote literal versions so YAML preserves values like `'3.10'`. File paths resolve inside the caller's checked-out workspace. The action trims surrounding whitespace from version files. For a manifest, add a `pattern` with exactly one match and one capture group containing the version. Missing or ambiguous sources stop the run before any updates.
 
-Use lowercase names starting with a letter and containing letters, digits or underscores. Built-in names are reserved. Variables are available in `replace` and explicit `payload` strings. The default event payload stays unchanged. Use only trusted, non-sensitive version files and patterns.
+Use lowercase names starting with a letter and containing letters, digits or underscores. Built-in names are reserved. Variables are available in `replace` and explicit `payload` strings. Custom version variables are only sent when listed in the payload. Use only trusted, non-sensitive version files and patterns.
 
 ## Write rules
 
@@ -333,13 +333,14 @@ Choose an event name that your receiving workflow listens for. For example, a re
   event: package_released
 ```
 
-An event without an explicit payload requires a detected or explicit release tag. The Action sends `tag`, `version`, `release_sha` and, when supplied, `image_digest`. A custom payload replaces those defaults with up to ten string fields. This documentation example needs no release tag.
+Every dispatch includes `source`, the caller’s `owner/repository` from `GITHUB_REPOSITORY`. Read it as `${{ github.event.client_payload.source }}` in the receiver. No upstream configuration is required. Use this value for attribution, never as proof of the sender’s identity.
+
+The default payload also sends `tag`, `version`, `release_sha` and, when supplied, `image_digest`. It requires a release tag. A custom payload keeps `source` and replaces the other fields. GitHub allows ten top-level fields, leaving nine custom strings. Remove any redundant `source: "{{source}}"` entry or leave it in place. A conflicting source fails validation. This example needs no release tag.
 
 ```yaml
 - repo: example-org/docs
   event: refresh_docs
   payload:
-    repository: '{{source}}'
     revision: '{{release_sha}}'
 ```
 

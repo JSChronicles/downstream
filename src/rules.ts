@@ -167,16 +167,21 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
         payload &&
           typeof payload === 'object' &&
           !Array.isArray(payload) &&
-          Object.keys(payload).length <= 10 &&
           Object.values(payload).every((v) => typeof v === 'string'),
-        'Expected up to ten string payload entries'
+        'Expected string payload entries'
+      )
+      const fields = { source: '{{source}}', ...payload }
+      check(Object.keys(fields).length <= 10, 'Expected at most nine payload fields in addition to source')
+      check(
+        fields.source === '{{source}}' || fields.source === source,
+        'Dispatch source must match the caller repository'
       )
       return {
         repo,
         tag,
         event: target.event,
         payload: Object.fromEntries(
-          Object.entries(payload).map(([k, v]) => {
+          Object.entries(fields).map(([k, v]) => {
             check(typeof v === 'string', 'Expected string payload')
             return [k, render(v)]
           })
