@@ -17,7 +17,7 @@ inputs:
   tag:
     description: Optional vX.Y.Z override. Defaults to the published release tag or pushed tag.
   release-sha:
-    description: Full release commit SHA (defaults to GITHUB_SHA)
+    description: Full lowercase SHA-1 or SHA-256 release commit ID (defaults to GITHUB_SHA)
   image-digest:
     description: Optional sha256 image digest
   dry-run:

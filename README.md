@@ -30,7 +30,7 @@ See GitHub's [App registration guide](https://docs.github.com/en/apps/creating-g
 
 ## Run a preview
 
-Publish this repository to GitHub first. Replace `REVIEWED_COMMIT_SHA` below with the full 40-character commit from that repository. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
+Publish this repository to GitHub first. Replace `REVIEWED_COMMIT_SHA` below with the full commit ID from that repository. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
 
 Save [this example](examples/downstream.yml) as `.github/downstream.yml` in the caller.
 
@@ -165,7 +165,7 @@ Inline `targets` bypasses the default file. Do not supply both `config` and `tar
 | `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream.yml`. The YAML file must contain a top-level `targets` list. |
 | `targets` | Inline YAML list of repositories. |
 | `tag` | Optional `vX.Y.Z` override for every target. Leave blank for automatic detection. |
-| `release-sha` | Lowercase 40-character SHA. Defaults to the workflow SHA. Supply the actual published commit if it differs, especially for manual runs. |
+| `release-sha` | Full Git commit ID in lowercase hexadecimal (40 digits for SHA-1 or 64 for SHA-256). Defaults to the workflow SHA. Supply the actual published commit if it differs, especially for manual runs. |
 | `image-digest` | Optional `sha256:` followed by 64 lowercase hex digits. |
 | `dry-run` | Defaults to `false`. Set to `true` for a preview. |
 

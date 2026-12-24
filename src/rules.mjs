@@ -1,3 +1,4 @@
+import { isGitObjectId } from './git-id.mjs'
 import { posix } from 'node:path'
 import { loadTargets, releaseTag } from './config.mjs'
 import { ecosystemRule } from './ecosystems.mjs'
@@ -87,7 +88,7 @@ export function configure(env) {
   check(!tag || /^v\d+\.\d+\.\d+$/.test(tag), 'Expected tag vX.Y.Z')
   check(env.BOT_CLIENT && env.BOT_KEY, 'Missing client-id or private-key')
   check(['true','false'].includes(env.BOT_DRY), 'Invalid dry-run')
-  check(/^[a-f0-9]{40}$/.test(release_sha), 'Invalid release-sha')
+  check(isGitObjectId(release_sha), 'Invalid release-sha')
   check(!image_digest || /^sha256:[a-f0-9]{64}$/.test(image_digest), 'Invalid image-digest')
   const targets = loadTargets(env)
   check(Array.isArray(targets) && targets.length, 'Expected a nonempty targets array')

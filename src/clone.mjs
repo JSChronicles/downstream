@@ -1,3 +1,4 @@
+import { isGitObjectId } from './git-id.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -64,8 +65,8 @@ async function scanObjects(cwd, tree, rules) {
         if (header.length > 128) throw new Error('Invalid Git blob header')
         header += (await take(1)).toString('ascii')
       }
-      const match = header.trim().match(/^([a-f0-9]{40}) blob (\d+)$/)
-      if (!match || match[1] !== sha) throw new Error('Missing local Git blob')
+      const match = header.trim().match(/^(\S+) blob (\d+)$/)
+      if (!match || !isGitObjectId(match[1]) || match[1] !== sha) throw new Error('Missing local Git blob')
       const bytes = await take(Number(match[2]))
       if ((await take(1))[0] !== 10) throw new Error('Invalid Git blob terminator')
       if (bytes.includes(0)) throw new Error('Cannot update binary file')

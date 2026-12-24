@@ -7,7 +7,11 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { scanClone } from '../src/clone.mjs'
 
-test('clone one branch at depth one, read raw blobs and clean up on success and failure', async t => {
+for (const format of ['sha1','sha256']) {
+  test(format + ' shallow clone reads raw blobs and cleans up on success and failure', t => checkClone(t, format))
+}
+
+async function checkClone(t, format) {
   const root = mkdtempSync(join(tmpdir(),'clone-test-'))
   t.after(() => rmSync(root,{recursive:true,force:true,maxRetries:3}))
   const repo = join(root,'origin')
@@ -18,7 +22,7 @@ test('clone one branch at depth one, read raw blobs and clean up on success and 
     return execFileSync('git',['-c','user.name=Test','-c','user.email=test@example.org',
       '-c','commit.gpgSign=false','-c','core.autocrlf=false',...args],{cwd:repo}).toString().trim()
   }
-  git('init','-q','-b','main')
+  git('init','-q','-b','main','--object-format=' + format)
   git('commit','-qm','initial','--allow-empty')
   git('switch','-qc','other/branch')
   const original = '\uFEFF' + 'é'.repeat(100000) + '\r\nold\r\n'
@@ -44,6 +48,7 @@ test('clone one branch at depth one, read raw blobs and clean up on success and 
       return {text:text.replace('old','new'),count:1}
     }
   })
+  assert.equal(head.length, format === 'sha1' ? 40 : 64)
   assert.equal(result.sha, head)
   assert.equal(result.tree, tree)
   assert.deepEqual(result.changes.map(c => c.content), ['new\n',original.replace('old','new')])
@@ -52,4 +57,4 @@ test('clone one branch at depth one, read raw blobs and clean up on success and 
   assert.deepEqual(readdirSync(temp),[])
   await assert.rejects(clone({},'missing'),/Git clone failed/)
   assert.deepEqual(readdirSync(temp),[])
-})
+}
