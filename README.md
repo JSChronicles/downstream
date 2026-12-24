@@ -7,7 +7,7 @@ Use one GitHub Action to keep manifest versions, dependency pins, READMEs and do
 
 **No repositories or events are preconfigured.** Only repositories listed in `targets` are processed. A target with `rules` never sends a dispatch. A target with `event` sends only the named event when `dry-run` is false. Example files are never loaded automatically.
 
-The composite Action sets up Node.js 26 and uses the GitHub.com REST API. The YAML parser is bundled. Inline configuration needs no checkout. File configuration reads from a trusted checkout of the caller. Node 26 remains on the job's PATH for later steps.
+Uses the GitHub.com REST API. The YAML parser is bundled. Inline configuration needs no checkout. File configuration reads from a trusted checkout of the caller.
 
 ## Set up the GitHub App
 
