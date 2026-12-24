@@ -128,7 +128,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.3.0
+      - uses: JSChronicles/downstream-release-sync@v0.3.1
         id: sync
         with:
           config: .github/downstream-release-sync.yml
@@ -172,7 +172,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.3.0
+      - uses: JSChronicles/downstream-release-sync@v0.3.1
         with:
           config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
