@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="images/downstream-release-sync.svg" alt="Skipper carrying a release tag downstream" width="280">
+</p>
+
 # Downstream Release Sync
 
 When you publish a release, Downstream Release Sync carries the change to downstream repositories and documentation.

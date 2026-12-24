@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="80 28 608 398" width="608" height="398" role="img" aria-labelledby="title">
+  <title id="title">Skipper carrying a release tag downstream</title>
+  <defs>
+    <clipPath id="tail">
+      <path d="M314 246 Q276 251 247 278 C156 271 118 217 118 154 C118 66 212 34 264 99 C294 136 272 198 314 246Z"/>
+    </clipPath>
+    <clipPath id="riverbank"><path d="M80 28H688V420H580L563 308 C386 395 292 190 127 310H80Z"/></clipPath>
+  </defs>
+  <g clip-path="url(#riverbank)" stroke="#061c46" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <g id="paddle">
+      <path fill="#a74e24" d="M314 246 Q276 251 247 278 C156 271 118 217 118 154 C118 66 212 34 264 99 C294 136 272 198 314 246Z"/>
+      <path clip-path="url(#tail)" fill="none" stroke-width="8" d="M94 158l144 135M98 102l185 173M133 73l180 169M165 46l151 141M108 175L218 61M125 218L251 87M149 252L278 118M184 277L292 165M223 295L309 206"/>
+    </g>
+    <path id="body" fill="#e98435" d="M235 301 Q301 203 429 224 L531 271 Q514 325 451 353 L252 336Z"/>
+    <path fill="#061c46" stroke="none" d="M341 330 Q371 272 374 297 L367 334Z"/>
+    <path id="scarf" fill="#00cfaa" d="M432 219 C374 196 376 133 295 164 Q254 179 226 148 C225 193 254 224 296 216 C347 206 352 263 415 288 Q491 323 545 272 L541 246Z"/>
+    <g id="head" fill="#e98435">
+      <path d="M535 105 C563 57 628 97 604 154Z"/>
+      <path d="M401 142 C346 116 384 47 441 88 Q480 49 526 49 L511 68 Q527 63 551 68 L539 80 Q587 85 607 136 C664 176 642 217 591 243 Q488 285 406 237 Q348 202 401 142Z" stroke-linejoin="miter"/>
+      <path fill="#061c46" stroke="none" d="M407 126 C382 111 410 84 429 108Z"/>
+      <path fill="none" stroke-width="10" d="M469 138 Q486 110 509 134 M568 124 Q580 107 594 124 M431 174 Q453 164 478 168 M449 204 Q462 192 483 188"/>
+      <path fill="#ffdfa8" stroke="none" d="M568 151 C507 124 470 208 532 226 Q551 234 576 210 C624 207 630 155 592 148Z"/>
+    </g>
+    <path id="tag" stroke-width="10" fill="#ff7800" fill-rule="evenodd" d="M535 224 L586 207 L662 282 Q675 295 662 309 L640 331 Q627 343 614 331 L532 251Z"/>
+    <circle cx="628" cy="294" r="13" fill="white" stroke="none"/>
+    <g id="smile" stroke-width="9">
+      <path fill="white" d="M528 198 L542 234 Q544 242 554 241 L582 239 Q591 239 593 230 L601 195 L573 187Z"/>
+      <path fill="none" stroke-width="6" d="M570 206 L567 238"/>
+      <path fill="none" d="M514 186 Q536 218 578 188 Q600 206 609 187 M578 188 L575 160"/>
+      <path fill="#061c46" stroke="none" d="M544 143 C548 131 594 132 598 143 C604 158 583 172 575 172 C560 172 537 154 544 143Z"/>
+    </g>
+  </g>
+  <path id="wake" fill="#0856ef" d="M94 328 C247 200 380 408 563 318 C437 477 269 269 94 328Z M136 376 C238 280 361 429 458 388 C354 467 244 338 136 376Z"/>
+</svg>
