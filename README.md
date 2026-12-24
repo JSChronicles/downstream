@@ -18,7 +18,7 @@ The 16 built-in [ecosystem rules](#ecosystem-rules) update version and dependenc
 | PHP                     | `composer.json`                               |
 | Go                      | `go.mod`                                      |
 | Ruby                    | `Gemfile`                                     |
-| Docker                  | `Dockerfile`, `Containerfile`                 |
+| Docker                  | `Dockerfile`, `Containerfile` and dot-suffixed variants |
 | .NET                    | `.csproj`, `.fsproj`, `.vbproj`, `.props`     |
 | Java / Kotlin           | `pom.xml`, `build.gradle`, `build.gradle.kts` |
 | Dart / Flutter          | `pubspec.yaml`                                |
@@ -37,7 +37,14 @@ The 16 built-in [ecosystem rules](#ecosystem-rules) update version and dependenc
 
 Pattern rules match text, so scope them carefully to avoid unintended changes in code examples or JSX. See [Sync tool versions in documentation](#sync-tool-versions-in-documentation) for an example.
 
-The scanner skips lockfiles, symlinks, submodules and files under `.github/workflows/`. If a matched file is binary or contains invalid UTF-8, the update fails for that target.
+The scanner skips lockfiles, symlinks, submodules and files under `.github/workflows/`. If a matched file contains a NUL byte or invalid UTF-8, the scanner logs a warning, skips that file and continues with the remaining files.
+
+<details>
+<summary>Which lockfiles are skipped?</summary>
+
+The scanner recognizes `*.lock`, `*.lockfile`, common structured lock names such as `package-lock.json`, `pnpm-lock.yaml`, `packages.lock.json` and `.terraform.lock.hcl`, plus files such as `go.sum`, `bun.lockb` and `Package.resolved`. Add custom lockfile names to `exclude`. The Action never runs package managers to regenerate lockfiles.
+
+</details>
 
 ## Set up the GitHub App
 
@@ -259,24 +266,26 @@ With `tag: v2.3.4`, the first rule sets the top-level `ModuleVersion` to `'2.3.4
 
 PowerShell, NuGet and Maven rules require **PowerShell 7.6+** (`pwsh` on PATH). These rules parse syntax or XML without importing the module, running the project or evaluating expressions. Other rules run entirely in Node.
 
-| Ecosystem | File | Supported selectors and forms |
-| --- | --- | --- |
-| `powershell` | `*.psd1` | `key: ModuleVersion` or `dependency: Widget` for quoted versions with two to four numeric components |
-| `cargo` | `Cargo.toml` | `key: version` in `[package]` or set `table: workspace.package`. Named dependencies support strings, single-line inline tables and dependency subtables, including workspace, dev and build dependencies. |
-| `python` | `*.toml` | `key: version` defaults to `[project]`. Named requirements use the TOML rules below. |
-| `requirements` | `*.txt`, `*.in` | Named Python packages at the start of a line with `==`, `>=` or `~=` |
-| `npm` | `package.json` | `key: version` or dependencies in dependencies, devDependencies, peerDependencies and optionalDependencies. Also works with Yarn, pnpm and Bun projects. |
-| `deno` | `deno.json` | `key: version` or an imports alias with a versioned `npm:` or `jsr:` specifier |
-| `composer` | `composer.json` | `key: version` or a package in require or require-dev |
-| `bower` | `bower.json` | `key: version` or a package in dependencies or devDependencies |
-| `go` | `go.mod` | Module path in a single or grouped require directive |
-| `rubygems` | `Gemfile` | Literal gem calls such as `gem 'widget', '~> 1.2.3'` |
-| `docker` | Dockerfile, Containerfile and dot suffixes | Exact image name in a FROM line with a numeric tag, optionally prefixed by v. Digest pins stay unchanged. |
-| `nuget` | `*.csproj`, `*.fsproj`, `*.vbproj`, `*.props` | `key: version` for PropertyGroup Version or package ID in PackageReference and PackageVersion entries |
-| `maven` | `pom.xml` | `key: version` for the project or `dependency: groupId:artifactId` for dependency elements |
-| `gradle` | `build.gradle`, `build.gradle.kts` | `dependency: group:artifact` in single-line literal calls such as `implementation("org:widget:1.2.3")` |
-| `dart` | `pubspec.yaml` | `key: version` or scalar package constraints in dependencies and dev_dependencies, including Flutter projects |
-| `helm` | `Chart.yaml` | `key: version` or a named entry in the dependencies list |
+See [Supported files](#supported-files) for filename patterns. Use the following selectors when writing rules.
+
+| Ecosystem | Supported selectors and forms |
+| --- | --- |
+| `powershell` | `key: ModuleVersion` or `dependency: Widget` for quoted versions with two to four numeric components |
+| `cargo` | `key: version` in `[package]` or set `table: workspace.package`. Named dependencies support strings, single-line inline tables and dependency subtables, including workspace, dev and build dependencies. |
+| `python` | `key: version` defaults to `[project]`. Named requirements use the TOML rules below. |
+| `requirements` | Named Python packages at the start of a line with `==`, `>=` or `~=` |
+| `npm` | `key: version` or dependencies in dependencies, devDependencies, peerDependencies and optionalDependencies. Also works with Yarn, pnpm and Bun projects. |
+| `deno` | `key: version` or an imports alias with a versioned `npm:` or `jsr:` specifier |
+| `composer` | `key: version` or a package in require or require-dev |
+| `bower` | `key: version` or a package in dependencies or devDependencies |
+| `go` | Module path in a single or grouped require directive |
+| `rubygems` | Literal gem calls such as `gem 'widget', '~> 1.2.3'` |
+| `docker` | Exact image name in a FROM line with a numeric tag, optionally prefixed by v. Digest pins stay unchanged. |
+| `nuget` | `key: version` for PropertyGroup Version or package ID in PackageReference and PackageVersion entries |
+| `maven` | `key: version` for the project or `dependency: groupId:artifactId` for dependency elements |
+| `gradle` | `dependency: group:artifact` in single-line literal calls such as `implementation("org:widget:1.2.3")` |
+| `dart` | `key: version` or scalar package constraints in dependencies and dev_dependencies, including Flutter projects |
+| `helm` | `key: version` or a named entry in the dependencies list |
 
 For example, these two rules belong under a target's `rules` list. Use them together when both projects consume the same release.
 
@@ -290,8 +299,6 @@ For example, these two rules belong under a target's `rules` list. Use them toge
 ```
 
 Use literal three-part versions unless noted above. The bot edits existing values and preserves common prefixes like `^` and `~` where supported. It does not resolve ranges, update package hashes, insert missing dependencies or interpret build scripts. Review changes to upper bounds, major versions and generated files separately.
-
-**Lockfiles are excluded from scanning and editing**, even for pattern rules. The scanner recognizes `*.lock`, `*.lockfile`, common structured lock names such as `package-lock.json`, `pnpm-lock.yaml`, `packages.lock.json` and `.terraform.lock.hcl`, plus files such as `go.sum`, `bun.lockb` and `Package.resolved`. Add custom lockfile names to `exclude`. A shallow clone includes the tracked lockfiles in its Git objects, but the scanner skips their contents. The Action never runs package managers to regenerate them.
 
 ## Sync tool versions in documentation
 
@@ -320,7 +327,7 @@ Use lowercase names starting with a letter and containing letters, digits or und
 
 ## Write rules
 
-Rules run in order on each matching UTF-8 file. Use repository-relative paths with forward slashes. Node's [glob matcher](https://nodejs.org/api/path.html#pathmatchesglobpath-pattern) supports `*` and `**`. Include hidden directories explicitly, for example `.github/*.toml`. A rule must match text at least once across its files unless `optional: true`. An already current version counts as a match. Include both old and new text in a pattern when you want repeatable literal edits.
+Rules run in order on each matching UTF-8 file. Use repository-relative paths with forward slashes. Node's [glob matcher](https://nodejs.org/api/path.html#pathmatchesglobpath-pattern) supports `*` and `**`. Include hidden directories explicitly, for example `.github/*.toml`. If a rule selects only binary or invalid UTF-8 files, it makes no changes. Otherwise, it must match text at least once unless `optional: true`. An already current version counts as a match. Include both old and new text in a pattern when you want repeatable literal edits.
 
 **Set a TOML string in one table** across packages, preserving comments and spacing. Use an empty table name for top-level keys. Narrow the glob when packages have independent versions.
 
@@ -385,7 +392,7 @@ Run `node tools/benchmark.ts C:/src/project` for a read-only scan across 30 file
 ## Operational notes
 
 - The Action requests a separate installation token per target and attempts to revoke it after use. A 404 often means a missing installation or incorrect name. For 403 check approved App permissions and repository rules.
-- The scanner reads only matching regular files. Symlinks, submodules and workflow files under `.github/workflows/` are skipped. Truncated API trees and invalid UTF-8 in selected files fail the target.
+- If GitHub returns a truncated file tree, the Action stops the update for that target.
 - Unchanged files produce no PR. The Action never merges or force-pushes.
 - To build and test locally, run `npm ci --ignore-scripts`, `npm run build`, `npm run typecheck` and `npm test`. See the [release workflow](.github/workflows/release.yml) for publication steps.
 
