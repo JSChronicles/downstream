@@ -1,6 +1,6 @@
-# Downstream
+# Downstream Release Sync
 
-When you publish a release, Downstream carries the change to the repositories that use it. In one workflow, this GitHub Action can open a pull request to update install commands in your docs, propose the new version in an app’s manifest, and trigger compatibility tests in another repository.
+When you publish a release, Downstream Release Sync carries the change to the repositories that use it. In one workflow, this GitHub Action can open a pull request to update install commands in your docs, propose the new version in an app’s manifest, and trigger compatibility tests in another repository.
 
 - **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
 - **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
@@ -30,7 +30,7 @@ See GitHub's [App registration guide](https://docs.github.com/en/apps/creating-g
 
 ## Run a preview
 
-Replace `REVIEWED_COMMIT_SHA` with the full commit ID of a reviewed [Downstream release](https://github.com/JSChronicles/downstream/releases). After the first release, you can also use `JSChronicles/downstream@v0.1.0` for that version or `JSChronicles/downstream@v0` to follow stable 0.x releases. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
+The examples pin [Downstream Release Sync v0.1.1](https://github.com/JSChronicles/downstream-release-sync/releases/tag/v0.1.1) by its full commit SHA. When upgrading, review the [release notes](https://github.com/JSChronicles/downstream-release-sync/releases) and update both the SHA and the version comment. For private Actions, allow the calling repositories under **Settings → Actions → General → Access**.
 
 Save [this example](examples/downstream.yml) as `.github/downstream.yml` in the caller.
 
@@ -54,7 +54,7 @@ targets:
         dependency: widget
 ```
 
-Next, add `.github/workflows/downstream.yml`. Adapt the repository names and match patterns to your files. This example expects a README line like `Current release: v1.2.3` and a `widget` dependency in the consumer repository.
+Next, add `.github/workflows/downstream-release-sync.yml`. Adapt the repository names and match patterns to your files. This example expects a README line like `Current release: v1.2.3` and a `widget` dependency in the consumer repository.
 
 ```yaml
 name: Update downstream repositories
@@ -72,7 +72,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: downstream-${{ github.repository }}
+  group: downstream-release-sync-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream@REVIEWED_COMMIT_SHA
+      - uses: JSChronicles/downstream-release-sync@9748d05a6e41d8804f32e3319c5cbbb4be93d6fa # v0.1.1
         id: sync
         with:
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
@@ -102,7 +102,7 @@ Use the `workflow_dispatch` workflow above and enter one `tag` for all targets. 
 
 ## Run automatically on release
 
-After previewing your rules, use this workflow in the parent repository. Replace `REVIEWED_COMMIT_SHA` with a reviewed commit of downstream. The checkout supplies `.github/downstream.yml` from the released commit, so make sure the file exists there.
+After previewing your rules, use this workflow in the parent repository. The checkout supplies `.github/downstream.yml` from the released commit, so make sure the file exists there.
 
 ```yaml
 name: Sync downstream on release
@@ -111,7 +111,7 @@ on:
     types: [published]
 
 concurrency:
-  group: downstream-${{ github.repository }}
+  group: downstream-release-sync-${{ github.repository }}
   cancel-in-progress: false
 
 permissions:
@@ -126,7 +126,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream@REVIEWED_COMMIT_SHA
+      - uses: JSChronicles/downstream-release-sync@9748d05a6e41d8804f32e3319c5cbbb4be93d6fa # v0.1.1
         with:
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}
           private-key: ${{ secrets.DOWNSTREAM_BOT_PRIVATE_KEY }}
@@ -323,6 +323,6 @@ Run `node tools/benchmark.ts C:/src/project` for a read-only scan across 30 file
 - The Action requests a separate installation token per target and attempts to revoke it after use. A 404 often means a missing installation or incorrect name. For 403 check approved App permissions and repository rules.
 - The scanner reads only matching regular files. Symlinks, submodules and workflow files under `.github/workflows/` are skipped. Truncated API trees and invalid UTF-8 in selected files fail the target.
 - Unchanged files produce no PR. The Action never merges or force-pushes.
-- See [development and releases](RELEASING.md) for building the TypeScript Action, running tests and publishing versions.
+- To build and test locally, run `npm ci --ignore-scripts`, `npm run build`, `npm run typecheck` and `npm test`. See the [release workflow](.github/workflows/release.yml) for publication steps.
 
 The bundled [js-yaml](https://github.com/nodeca/js-yaml) 5.6.1 parser in `vendor/` comes from the npm package’s `dist/js-yaml.mjs` and is distributed under its [MIT license](vendor/LICENSE).

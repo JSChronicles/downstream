@@ -1,6 +1,6 @@
 # Benchmark the scanner locally
 
-Run these commands from downstream with Node 26. Point the tool at a clean source directory. It never calls GitHub, sends events or writes changes. PowerShell, Maven and NuGet rules also need PowerShell 7.6+.
+Run these commands from the `downstream-release-sync` repository root with Node 26. Point the tool at a clean source directory. It never calls GitHub, sends events or writes changes. PowerShell, Maven and NuGet rules also need PowerShell 7.6+.
 
 ```powershell
 node tools/benchmark.ts C:/src/project
