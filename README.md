@@ -5,6 +5,40 @@ When you publish a release, Downstream Release Sync carries the change to the re
 - **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
 - **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
 
+## Supported files
+
+The 16 built-in [ecosystem rules](#ecosystem-rules) update version and dependency fields in these files.
+
+| Language / Ecosystem    | Supported files                               |
+| ----------------------- | --------------------------------------------- |
+| PowerShell              | `.psd1`                                       |
+| Rust                    | `Cargo.toml`                                  |
+| Python                  | `pyproject.toml`, `.toml`, `.txt`, `.in`      |
+| JavaScript / TypeScript | `package.json`, `deno.json`, `bower.json`     |
+| PHP                     | `composer.json`                               |
+| Go                      | `go.mod`                                      |
+| Ruby                    | `Gemfile`                                     |
+| Docker                  | `Dockerfile`, `Containerfile`                 |
+| .NET                    | `.csproj`, `.fsproj`, `.vbproj`, `.props`     |
+| Java / Kotlin           | `pom.xml`, `build.gradle`, `build.gradle.kts` |
+| Dart / Flutter          | `pubspec.yaml`                                |
+| Helm                    | `Chart.yaml`                                  |
+
+### Additional generic file support
+
+[Pattern-based replacements](#write-rules) also support the following files.
+
+- Markdown and MDX
+- Terraform and HCL
+- YAML, JSON, TOML and XML
+- HTML and plain text
+- `.python-version`, `.terraform-version` and `.node-version`
+- Other UTF-8 source and configuration files
+
+Pattern rules match text, so scope them carefully to avoid unintended changes in code examples or JSX. See [Sync tool versions in documentation](#sync-tool-versions-in-documentation) for an example.
+
+The scanner skips lockfiles, symlinks, submodules and files under `.github/workflows/`. If a matched file is binary or contains invalid UTF-8, the update fails for that target.
+
 ## Set up the GitHub App
 
 You can register a new GitHub App or reuse one with the permissions and repository access below.
@@ -14,7 +48,9 @@ Use `downstream-bot`, which appears on pull requests as `downstream-bot[bot]`. Y
 1. Open the owning organization’s **Settings → Developer settings → GitHub Apps → New GitHub App** or [register a personal GitHub App](https://github.com/settings/apps/new).
    1. For **GitHub App name**, try `your-org-downstream-bot`, replacing `your-org` with your account or organization name.
    1. For **Homepage URL**, enter your repository URL. Leave callback URLs empty and uncheck **Active** under Webhook. The workflow initiates every request.
-1. Under **Repository permissions**, grant **Contents → Read and write**. For PR targets also grant **Pull requests → Read and write**.
+1. Under **Repository permissions**, grant:
+   1. **Contents → Read and write**. 
+   1. For PR targets grant **Pull requests → Read and write**.
    1. Keep the default Metadata read access. No organization permissions, event subscriptions or branch protection bypass are needed.
 1. Choose installation access appropriate to the owners of your targets. For one organization, choose **Only on this account**. Create the App.
    1. On its General page copy the **Client ID**. Under **Private keys**, select **Generate a private key** and save the downloaded PEM securely.
@@ -200,10 +236,6 @@ Run the workflow in the parent repository. Use `actions/checkout` there to make 
 For child edits, put Git on the runner's PATH and allow HTTPS access to github.com. The bot passes the repository-scoped App token to the clone process without storing it in the remote URL or on disk. It reads committed files directly from Git's object database, preserving their original bytes without running checkout filters or initializing submodules. It uses the cloned commit as the parent of the proposed change. GitHub's API still handles branch and PR creation.
 
 The runner needs temporary space for one repository's latest snapshot at a time. The bot removes each clone after scanning, including when scanning fails. Large binary assets still contribute to clone size. Git LFS entries are pointers and the Action does not fetch the LFS objects.
-
-## Supported files
-
-Pattern rules can edit any regular UTF-8 text file, including Markdown (`.md`), MDX (`.mdx`), plain text, YAML, JSON, TOML, XML, HTML and source code. Matching is textual, so scope patterns to avoid unintended changes in code examples or JSX. Binary files and invalid UTF-8 fail the target. Symlinks, submodules and `.github/workflows/` are skipped.
 
 ## Ecosystem rules
 
