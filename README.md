@@ -1,9 +1,10 @@
 # Downstream Release Sync
 
-When you publish a release, Downstream Release Sync carries the change to the repositories that use it.
+When you publish a release, Downstream Release Sync carries the change to downstream repositories and documentation.
 
 - **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
 - **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
+- **[Confluence Cloud](#sync-a-confluence-cloud-page)** updates version text and copies entire example files into code blocks on existing pages.
 
 ## Supported files
 
@@ -204,19 +205,55 @@ targets: |
 
 Inline `targets` bypasses the default file. Do not supply both `config` and `targets`. Use one entry per repository with either `rules` or `event`. Quote globs, regexes and template strings. Use one YAML document without aliases or duplicate keys. Existing inline JSON arrays remain valid.
 
+## Sync a Confluence Cloud page
+
+Keep a workflow in `examples/build.yml` in the calling repository. On the page, add a unique heading **Build workflow** and one YAML code snippet with placeholder text under it. Use the numeric page ID from the page URL. This example also updates a paragraph containing `Widget v1.0.0`.
+
+```yaml
+# .github/downstream-release-sync.yml
+targets:
+  - page: '123456789'
+    blocks:
+      - heading: Build workflow
+        file: examples/build.yml
+    rules:
+      - pattern: '(Widget )v\d+\.\d+\.\d+'
+        replace: '{{1}}{{tag}}'
+```
+
+Use either list independently or combine them. Check out the trusted revision containing the examples before running the Action. Use a revision of the Action that includes Confluence support. For a preview, pass these inputs to the step.
+
+```yaml
+with:
+  confluence-cloud-id: ${{ vars.CONFLUENCE_CLOUD_ID }}
+  confluence-email: ${{ secrets.CONFLUENCE_EMAIL }}
+  confluence-token: ${{ secrets.CONFLUENCE_API_TOKEN }}
+  dry-run: 'true'
+  tag: v2.1.0
+```
+
+Use the site's Cloud ID (UUID) and a [scoped Atlassian API token](https://support.atlassian.com/confluence/kb/scoped-api-tokens-in-confluence-cloud/) with `read:page:confluence` and `write:page:confluence`. The account needs permission to view the space and page and edit the page. Page-only runs can omit GitHub App credentials. For releases, omit the example tag to use automatic detection.
+
+- **Blocks** match a heading by exact, case-sensitive text. The section ends at the next heading of any level. Each section needs exactly one Confluence storage `code` macro with a CDATA body. Its language and settings stay in place. Unsupported formats fail without publishing.
+- **Files** must be nonempty UTF-8 text under `examples/`, without NUL or `]]>`. CRLF becomes LF. GitHub expressions and version pins copy literally. Keep secrets out of published examples. To sync changes between releases, run the same step on pushes to `examples/**` with a blocks-only configuration. No tag is needed for blocks.
+- **Rules** each require one match in plain text. Patterns cannot span formatting tags or entities. Use a stable heading for each block and keep version replacements in separate prose.
+
+After checking the preview, set `dry-run: 'false'` to publish directly. All edits to a page go into one revision. A missing or ambiguous match prevents the whole page update. Unchanged pages are skipped. Review concurrent edits before retrying a conflict. [Confluence may overwrite a divergent draft](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/#api-pages-id-put), so publish pending edits before syncing.
+
 ## Inputs and results
 
 | Input | Meaning |
 | --- | --- |
-| `client-id`, `private-key` | Required App credentials |
+| `client-id`, `private-key` | Required for repository targets |
+| `confluence-cloud-id`, `confluence-email`, `confluence-token` | Required for page targets |
 | `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream-release-sync.yml`. The YAML file requires a top-level `targets` list and can also define `variables`. |
-| `targets` | Inline YAML list of repositories. |
+| `targets` | Inline YAML list of repositories or Confluence pages. |
 | `tag` | Optional `vX.Y.Z` override for every target. Leave blank for automatic detection. |
 | `release-sha` | Full Git commit ID in lowercase hexadecimal (40 digits for SHA-1 or 64 for SHA-256). Defaults to the workflow SHA. Supply the actual published commit if it differs, especially for manual runs. |
 | `image-digest` | Optional `sha256:` followed by 64 lowercase hex digits. |
 | `dry-run` | Defaults to `false`. Set to `true` for a preview. |
 
-`steps.sync.outputs.results` is a JSON array. Each entry gives the repo and status, with paths, PR URL or event when applicable. Status values are `would-update`, `would-dispatch`, `unchanged`, `opened`, `existing`, `superseded`, `dispatched` and `failed`. A failed target fails the step after remaining targets run. Successful targets are independent. Retrying sends dispatch events again.
+`steps.sync.outputs.results` is a JSON array. Each entry gives the repo or page ID and status, with paths, PR URL or event when applicable. Status values are `would-update`, `would-dispatch`, `unchanged`, `updated`, `opened`, `existing`, `superseded`, `dispatched` and `failed`. A failed target fails the step after remaining targets run. Successful targets are independent. Retrying sends dispatch events again.
 
 ## How release PRs are handled
 
