@@ -27,7 +27,7 @@ export interface PageTarget {
 export type Target = PageTarget | RepoTarget
 export type RepoTarget = { repo: string; tag: string; page?: never } & (
   | { event: string; payload: Record<string, string>; rules?: never }
-  | { rules: Matcher[]; event?: never; payload?: never }
+  | { rules: Matcher[]; workspace?: true; event?: never; payload?: never }
 )
 export interface Entry {
   path: string
