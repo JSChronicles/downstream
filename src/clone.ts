@@ -29,7 +29,7 @@ function gitEnvironment() {
   }
 }
 
-function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = gitEnvironment()) {
+export function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = gitEnvironment()) {
   try {
     return execFileSync('git', args, {
       cwd,
@@ -41,7 +41,7 @@ function git(cwd: string, args: string[], env: NodeJS.ProcessEnv = gitEnvironmen
     })
   } catch (error) {
     const { code, status } = error as NodeJS.ErrnoException & { status?: number }
-    if (code === 'ENOENT') throw new Error('Git is required on PATH to clone child repositories')
+    if (code === 'ENOENT') throw new Error('Git is required on PATH')
     // Never include raw Git diagnostics in Actions logs.
     throw new Error('Git ' + args[0] + ' failed (' + (code ?? status) + ')')
   }

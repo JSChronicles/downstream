@@ -1,13 +1,16 @@
 name: downstream-release-sync
-description: Sync versions through pull requests, downstream workflows or Confluence Cloud page updates.
+description: Sync versions in the workspace or through pull requests, downstream workflows or Confluence Cloud page updates.
 branding:
   icon: git-pull-request
   color: blue
 inputs:
+  mode:
+    description: Use remote for repository and page targets or workspace to edit tracked files locally
+    default: remote
   client-id:
-    description: GitHub App client ID for repository targets
+    description: GitHub App client ID for remote repository targets
   private-key:
-    description: GitHub App PEM private key for repository targets
+    description: GitHub App PEM private key for remote repository targets
   confluence-cloud-id:
     description: Atlassian Cloud site UUID for page targets
   confluence-email:
@@ -25,7 +28,7 @@ inputs:
   image-digest:
     description: Optional sha256 image digest
   dry-run:
-    description: Preview changes without opening PRs, dispatching events or publishing pages
+    description: Preview changes without editing files, opening PRs, dispatching events or publishing pages
     default: 'false'
 outputs:
   results:
@@ -41,6 +44,7 @@ runs:
     - id: bot
       shell: bash
       env:
+        BOT_MODE: ${{ inputs.mode }}
         BOT_CLIENT: ${{ inputs.client-id }}
         BOT_KEY: ${{ inputs.private-key }}
         BOT_CLOUD_ID: ${{ inputs.confluence-cloud-id }}

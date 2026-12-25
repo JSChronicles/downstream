@@ -6,6 +6,7 @@
 
 When you publish a release, Downstream Release Sync carries the change to downstream repositories and documentation.
 
+- **Workspace** [updates tracked files before publishing](#update-files-before-publishing) in the current checkout.
 - **Pull request** scans the default branch and proposes all changed files in one commit. Use `self` to update the repository running the workflow.
 - **Dispatch** sends a `repository_dispatch` event to a repository that already handles its own tests, generated files or releases.
 - **[Confluence Cloud](#sync-a-confluence-cloud-page)** updates version text and copies entire example files into code blocks on existing pages.
@@ -50,6 +51,27 @@ The scanner skips lockfiles, symlinks, submodules and files under `.github/workf
 The scanner recognizes `*.lock`, `*.lockfile`, common structured lock names such as `package-lock.json`, `pnpm-lock.yaml`, `packages.lock.json` and `.terraform.lock.hcl`, plus files such as `go.sum`, `bun.lockb` and `Package.resolved`. Add custom lockfile names to `exclude`. The Action never runs package managers to regenerate lockfiles.
 
 </details>
+
+## Update files before publishing
+
+Use `mode: workspace` after checkout and version calculation, before packaging or creating the release commit. This example assumes the step with ID `version` outputs a tag such as `v0.3.1`. Replace `<release-tag>` with a release of the Action that includes workspace mode.
+
+```yaml
+- uses: JSChronicles/downstream-release-sync@<release-tag>
+  with:
+    mode: workspace
+    tag: ${{ steps.version.outputs.tag }}
+    targets: |
+      - repo: self
+        rules:
+          - files: [README.md]
+            pattern: '^((?:pagerduty-sdk|\[dependencies\.pagerduty-sdk\]\r?\nversion) *= *(?:\{ *version *= *)?")[0-9]+\.[0-9]+(?:\.[0-9]+)?"'
+            replace: '{{1}}{{version}}"'
+```
+
+Use exactly one `repo: self` target with rules, inline or in the config file. Git must be on PATH and the checkout must be at `GITHUB_WORKSPACE`. Workspace mode reads the current contents of tracked files, including local edits. The usual scanner exclusions apply. Missing matched files and unexpected links fail the step. All required rules are checked before writing. Set `dry-run: 'true'` to preview paths without writing.
+
+No GitHub App credentials are needed. The Action leaves staging, committing and publishing to your workflow. Include the changed files in any release patch you pass between jobs.
 
 ## Set up the GitHub App
 
@@ -248,7 +270,8 @@ After checking the preview, set `dry-run: 'false'` to publish directly. All edit
 
 | Input | Meaning |
 | --- | --- |
-| `client-id`, `private-key` | Required for repository targets |
+| `mode` | Defaults to `remote`. Use `workspace` for local edits. |
+| `client-id`, `private-key` | Required for remote repository targets |
 | `confluence-cloud-id`, `confluence-email`, `confluence-token` | Required for page targets |
 | `config` | Optional path relative to the checked-out workspace. Defaults to `.github/downstream-release-sync.yml`. The YAML file requires a top-level `targets` list and can also define `variables`. |
 | `targets` | Inline YAML list of repositories or Confluence pages. |
@@ -278,7 +301,7 @@ Run the workflow in the parent repository. Use `actions/checkout` there to make 
 | Target | How the bot gets files |
 | --- | --- |
 | Child with `rules` | Automatically makes a temporary bare Git clone of the default branch at depth one, including during a dry run. |
-| `self` with `rules` | Reads the default branch via GitHub's API. The workflow checkout may be a release tag or contain local edits, so it is only used for configuration. |
+| `self` with `rules` in remote mode | Reads the default branch via GitHub's API. The workflow checkout may be a release tag or contain local edits, so it is only used for configuration. |
 | Any target with `event` | Sends the configured dispatch without cloning or scanning. A preview skips the dispatch. |
 
 For child edits, put Git on the runner's PATH and allow HTTPS access to github.com. The bot passes the repository-scoped App token to the clone process without storing it in the remote URL or on disk. It reads committed files directly from Git's object database, preserving their original bytes without running checkout filters or initializing submodules. It uses the cloned commit as the parent of the proposed change. GitHub's API still handles branch and PR creation.

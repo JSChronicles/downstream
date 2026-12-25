@@ -129,6 +129,8 @@ function compile(rule: Rule, render: (text: string) => string): Matcher {
 
 export function configure(env: NodeJS.ProcessEnv): Target[] {
   const { GITHUB_REPOSITORY: source, BOT_SHA: release_sha, BOT_DIGEST: image_digest } = env
+  const mode = env.BOT_MODE ?? 'remote'
+  check(mode === 'remote' || mode === 'workspace', 'Invalid mode')
   const tag = releaseTag(env)
   check(!tag || /^v\d+\.\d+\.\d+$/.test(tag), 'Expected tag vX.Y.Z')
   check(['true', 'false'].includes(env.BOT_DRY ?? ''), 'Invalid dry-run')
@@ -139,6 +141,10 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
   const seen = new Set()
   return targets.map((target) => {
     keys(target, ['repo', 'event', 'payload', 'rules', 'page', 'blocks'])
+    if (mode === 'workspace') {
+      check(targets.length === 1 && target.repo === 'self', 'Workspace mode requires one self target')
+      keys(target, ['repo', 'rules'])
+    }
     const repo = target.repo === 'self' ? source : target.repo
     const values: Record<string, string | undefined> = {
       ...variables,
@@ -193,7 +199,7 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
       return { page, tag, pageRules, blocks }
     }
     check(!('blocks' in target), 'blocks requires a Confluence page')
-    check(env.BOT_CLIENT && env.BOT_KEY, 'Missing client-id or private-key')
+    if (mode === 'remote') check(env.BOT_CLIENT && env.BOT_KEY, 'Missing client-id or private-key')
     check(
       typeof repo === 'string' && /^[\w-]+\/[\w.-]+$/.test(repo) && !/\/\.\.?$/.test(repo),
       'Invalid repo'
@@ -238,7 +244,8 @@ export function configure(env: NodeJS.ProcessEnv): Target[] {
       }
     }
     check(!target.payload && Array.isArray(target.rules) && target.rules.length, 'Expected rules or event')
-    return { repo, tag, rules: target.rules.map((rule) => compile(rule, render)) }
+    const rules = target.rules.map((rule) => compile(rule, render))
+    return mode === 'workspace' ? { repo, tag, rules, workspace: true } : { repo, tag, rules }
   })
 }
 

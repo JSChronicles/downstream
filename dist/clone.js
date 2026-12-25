@@ -25,7 +25,7 @@ function gitEnvironment() {
         GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null'
     };
 }
-function git(cwd, args, env = gitEnvironment()) {
+export function git(cwd, args, env = gitEnvironment()) {
     try {
         return execFileSync('git', args, {
             cwd,
@@ -39,7 +39,7 @@ function git(cwd, args, env = gitEnvironment()) {
     catch (error) {
         const { code, status } = error;
         if (code === 'ENOENT')
-            throw new Error('Git is required on PATH to clone child repositories');
+            throw new Error('Git is required on PATH');
         // Never include raw Git diagnostics in Actions logs.
         throw new Error('Git ' + args[0] + ' failed (' + (code ?? status) + ')');
     }

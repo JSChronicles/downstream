@@ -1,6 +1,7 @@
 import { updatePage } from './confluence.js';
 import { createHash, sign } from 'node:crypto';
 import { scan } from './rules.js';
+import { updateWorkspace } from './workspace.js';
 import { scanClone } from './clone.js';
 import { findReleases, newerThan, retireOlder } from './pulls.js';
 function jwt(client, key) {
@@ -32,6 +33,8 @@ async function request(token, path, data, method = data ? 'POST' : 'GET') {
 export async function runTarget(target, env, api = request, clone = scanClone) {
     if (target.page !== undefined)
         return updatePage(target, env);
+    if ('workspace' in target && target.workspace)
+        return updateWorkspace(target.rules, env);
     if (!env.BOT_CLIENT || !env.BOT_KEY || !env.GITHUB_REPOSITORY)
         throw new Error('Missing GitHub Action environment');
     const { repo, event, payload } = target;
