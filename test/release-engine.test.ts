@@ -5,6 +5,41 @@ import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { canPublish, prepareRelease } from '../tools/release.ts'
+import { configure, scan } from '#action/rules'
+
+test('README sync preserves step names, IDs, inline comments and unrelated refs', async () => {
+  const [target] = configure({
+    GITHUB_WORKSPACE: process.cwd(),
+    GITHUB_REPOSITORY: 'JSChronicles/downstream-release-sync',
+    BOT_MODE: 'workspace',
+    BOT_CONFIG: 'tools/readme.yml',
+    BOT_SHA: 'a'.repeat(40),
+    BOT_TAG: 'v0.5.1',
+    BOT_DRY: 'true'
+  })
+  assert.ok(target.rules)
+  const action = 'JSChronicles/downstream-release-sync@'
+  const sample = (version: string) =>
+    [
+      '- uses: ' + action + version,
+      '- name: Sync docs',
+      '  uses: ' + action + version,
+      '- id: sync_first',
+      '  uses: ' + action + version,
+      '- uses: ' + action + version,
+      '  id: sync_last',
+      '- name: Update documentation',
+      '  id: sync_docs',
+      '  uses: ' + action + version,
+      '- uses: ' + action + version + ' # docs',
+      '- uses: other/action@v0.5.0',
+      '- uses: ' + action + 'v0.5.0-beta.1',
+      'Example: ' + action + 'v0.5.0'
+    ].join('\r\n')
+  const tree = [{ path: 'README.md', mode: '100644', sha: 'readme' }]
+  const [change] = await scan({ tree }, target.rules, async () => sample('v0.5.0'))
+  assert.equal(change.content, sample('v0.5.1'))
+})
 
 test('only main pushes and manual main runs may publish', () => {
   const main = { GITHUB_ACTIONS: 'true', GITHUB_REF: 'refs/heads/main', GITHUB_EVENT_NAME: 'push' }
