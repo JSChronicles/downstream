@@ -54,10 +54,10 @@ The scanner recognizes `*.lock`, `*.lockfile`, common structured lock names such
 
 ## Update files before publishing
 
-Use `mode: workspace` after checkout and version calculation, before packaging or creating the release commit. This example assumes the step with ID `version` outputs a tag such as `v0.3.1`. Replace `<release-tag>` with a release of the Action that includes workspace mode.
+Use `mode: workspace` after checkout and version calculation, before packaging or creating the release commit. This example assumes the step with ID `version` outputs a tag such as `v0.3.1`.
 
 ```yaml
-- uses: JSChronicles/downstream-release-sync@<release-tag>
+- uses: JSChronicles/downstream-release-sync@v0.5.0
   with:
     mode: workspace
     tag: ${{ steps.version.outputs.tag }}
@@ -155,7 +155,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.3.1
+      - uses: JSChronicles/downstream-release-sync@v0.5.0
         id: sync
         with:
           config: .github/downstream-release-sync.yml
@@ -199,7 +199,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: JSChronicles/downstream-release-sync@v0.3.1
+      - uses: JSChronicles/downstream-release-sync@v0.5.0
         with:
           config: .github/downstream-release-sync.yml
           client-id: ${{ secrets.DOWNSTREAM_BOT_CLIENT_ID }}

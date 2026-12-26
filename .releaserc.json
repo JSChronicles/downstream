@@ -119,6 +119,7 @@
         }
       }
     ],
+    "./tools/readme.ts",
     [
       "@semantic-release/github",
       {
