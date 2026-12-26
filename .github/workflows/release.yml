@@ -13,14 +13,13 @@ concurrency:
 
 jobs:
   test:
+    if: github.event_name != 'push' || github.actor != 'python-release-bot[bot]'
     uses: ./.github/workflows/test.yml
   release:
     if: github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -31,7 +30,17 @@ jobs:
           node-version: '26'
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - name: Create a repository release token
+        id: bot
+        uses: actions/create-github-app-token@v3.5.0
+        with:
+          client-id: ${{ secrets.PYTHON_RELEASE_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.PYTHON_RELEASE_BOT_PRIVATE_KEY }}
+          permission-contents: write
       - name: Publish GitHub Release and update major tag
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash tools/release.sh
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          APP_SLUG: ${{ steps.bot.outputs.app-slug }}
+        run: |
+          test "$APP_SLUG" = python-release-bot
+          bash tools/release.sh
